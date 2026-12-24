@@ -53,6 +53,7 @@ public:
   uint8_t  wheelDutyPct   = 0;
   uint8_t  actualWheelLvl = 0;     // 0=Off, 1=Low, 2=High
   uint8_t  actualSeatLvl[5] = {0}; // FL, FR, RL, RC, RR (0..3)
+  uint8_t  stockWheelLvl  = 0;     // 0=Off, 1=Auto, 2=Lvl1, 3=Lvl2 (from stock 0x294)
   uint8_t  stockPedalMap  = 0;     // 0=Chill, 1=Standard/Sport, 2=Performance
 
   // Thermal management & compute unit chip temperatures
@@ -354,6 +355,9 @@ public:
       case 0x294: { // UI_vehicleControl3 (8B, BODY)
         if (dlc == 8 && role == BUS_BODY) {
           saveFrame(f294_wheel, d, dlc, nowMs);
+          bool autoReq = (d[1] & 0x02U) != 0;
+          uint8_t rawWl = (d[1] >> 2) & 0x03U;
+          stockWheelLvl = autoReq ? 1U : ((rawWl == 3U) ? 3U : (rawWl == 1U ? 2U : 0U));
         }
         break;
       }
@@ -518,7 +522,7 @@ public:
 
       case 0x312: { // BMS_thermalStatus (8B, BODY/VEH)
         if (dlc == 8 && (d[0] & 0x03U) == 0) {
-          battHeatActive = (CanCodec::getBitsLE(d, 30, 1) == 1);
+          // Note: bit 30 is BMS_activeHeatingWorthwhile (advisory), not active heater state
           if (!battTempValid) {
             uint32_t minRaw = CanCodec::getBitsLE(d, 32, 10);
             uint32_t maxRaw = CanCodec::getBitsLE(d, 43, 11);

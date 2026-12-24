@@ -9,8 +9,33 @@ class ModApUnlock {
 public:
   uint32_t tx331Count = 0;
   uint32_t tx3FDCount = 0;
+  uint32_t tx238Count = 0;
+  uint32_t tx7FFCount = 0;
 
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
+    // R79 +-85m Summon country override: UI_driverAssistMapData (0x238) + GTW_carConfig (0x7FF mux 1)
+    if ((role == BUS_CHASSIS || role == BUS_BODY) && dlc == 8 &&
+        gConfig.cfg.apTierMode >= 2 && gConfig.cfg.summon85m) {
+      if (id == 0x238) {
+        uint8_t out[8];
+        memcpy(out, d, 8);
+        if (apply238CountryUS(out)) {
+          if (gCan.sendFrame(role, 0x238, out, 8)) tx238Count++;
+        }
+        if (role == BUS_BODY) return;
+      } else if (id == 0x7FF && d[0] == 0x01U) {
+        if (d[2] >= 'A' && d[2] <= 'Z' && d[3] >= 'A' && d[3] <= 'Z' &&
+            (d[2] != 'S' || d[3] != 'U')) {
+          uint8_t out[8];
+          memcpy(out, d, 8);
+          out[2] = 'S'; // Little-endian "US" (0x5553)
+          out[3] = 'U';
+          if (gCan.sendFrame(role, 0x7FF, out, 8)) tx7FFCount++;
+        }
+        if (role == BUS_BODY) return;
+      }
+    }
+
     if (role != BUS_CHASSIS) return;
 
     // Sub-millisecond wake-up restore on the very first genuine CHASSIS frame
@@ -122,6 +147,24 @@ private:
     if (gCan.sendFrame(BUS_CHASSIS, 0x331, out, len)) {
       tx331Count++;
     }
+  }
+
+  static uint8_t calc238Checksum(const uint8_t d[8]) {
+    uint16_t sum = 0x38U + 0x02U;
+    for (int i = 0; i < 7; ++i) sum += d[i];
+    return static_cast<uint8_t>(sum & 0xFFU);
+  }
+
+  static bool apply238CountryUS(uint8_t out[8]) {
+    if (out[7] != calc238Checksum(out)) return false;
+    uint16_t src = static_cast<uint16_t>(out[2]) | (static_cast<uint16_t>(out[3] & 0x03U) << 8);
+    if (src == 0 || src > 999 || src == 840) return false; // 840 = US
+    out[2] = static_cast<uint8_t>(840U & 0xFFU);
+    out[3] = static_cast<uint8_t>((out[3] & 0xFCU) | ((840U >> 8) & 0x03U));
+    uint8_t cnt = static_cast<uint8_t>((((out[6] >> 4) & 0x0FU) + 1U) & 0x0FU);
+    out[6] = static_cast<uint8_t>((out[6] & 0x0FU) | (cnt << 4));
+    out[7] = calc238Checksum(out);
+    return true;
   }
 
   static bool apply3FDOverrides(uint8_t out[8]) {

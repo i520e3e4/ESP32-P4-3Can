@@ -19,6 +19,7 @@ public:
   }
 
   bool anyHeatOverride() const {
+    if (!gConfig.cfg.heatOverride) return false;
     return (gConfig.cfg.wheelHeat >= 0) || anySeatOverride();
   }
 
@@ -32,7 +33,7 @@ public:
     if (dlc != 8) return;
 
     // 1. Steering wheel heating: 0x294 (UI_vehicleControl3)
-    if (id == 0x294 && gConfig.cfg.wheelHeat >= 0) {
+    if (id == 0x294 && gConfig.cfg.heatOverride && gConfig.cfg.wheelHeat >= 0) {
       uint8_t out[8];
       memcpy(out, d, 8);
       applyWheel294(out);
@@ -48,7 +49,7 @@ public:
     }
 
     // 2. Five-seat heating: 0x273 (UI_vehicleControl)
-    if (id == 0x273 && anySeatOverride()) {
+    if (id == 0x273 && gConfig.cfg.heatOverride && anySeatOverride()) {
       uint8_t out[8];
       memcpy(out, d, 8);
       applySeats273(out);
@@ -89,7 +90,7 @@ public:
 
     // 4. UI_vehicleControl2 (0x3B3) steering heat enable & battery preconditioning coordination
     if (id == 0x3B3) {
-      bool needWheelLink = gConfig.cfg.heatConfigUnlock && (gConfig.cfg.wheelHeat >= 0);
+      bool needWheelLink = gConfig.cfg.heatOverride && gConfig.cfg.heatConfigUnlock && (gConfig.cfg.wheelHeat >= 0);
       bool needBattPre   = gConfig.cfg.battPreheat;
       if (!needWheelLink && !needBattPre) return;
 
@@ -106,32 +107,32 @@ public:
     _bodyWasFresh = gState.isRoleFresh(BUS_BODY, nowMs);
     if (_re294Pend && nowMs >= _re294AtMs) {
       _re294Pend = false;
-      if (gConfig.cfg.wheelHeat >= 0 && gCan.sendFrame(BUS_BODY, 0x294, _re294, 8)) {
+      if (gConfig.cfg.heatOverride && gConfig.cfg.wheelHeat >= 0 && gCan.sendFrame(BUS_BODY, 0x294, _re294, 8)) {
         txWheelCount++;
       }
     }
     if (_re273Pend && nowMs >= _re273AtMs) {
       _re273Pend = false;
-      if (anySeatOverride() && gCan.sendFrame(BUS_BODY, 0x273, _re273, 8)) {
+      if (gConfig.cfg.heatOverride && anySeatOverride() && gCan.sendFrame(BUS_BODY, 0x273, _re273, 8)) {
         txSeatCount++;
       }
     }
   }
 
   void pushImmediate() {
-    if (gConfig.cfg.wheelHeat >= 0 && gState.f294_wheel.valid) {
+    if (gConfig.cfg.heatOverride && gConfig.cfg.wheelHeat >= 0 && gState.f294_wheel.valid) {
       uint8_t out[8];
       memcpy(out, gState.f294_wheel.data, 8);
       applyWheel294(out);
       if (gCan.sendFrame(BUS_BODY, 0x294, out, 8)) txWheelCount++;
     }
-    if (anySeatOverride() && gState.f273_vehCtrl.valid) {
+    if (gConfig.cfg.heatOverride && anySeatOverride() && gState.f273_vehCtrl.valid) {
       uint8_t out[8];
       memcpy(out, gState.f273_vehCtrl.data, 8);
       applySeats273(out);
       if (gCan.sendFrame(BUS_BODY, 0x273, out, 8)) txSeatCount++;
     }
-    if (gState.f3B3_vehCtrl2.valid && ((gConfig.cfg.heatConfigUnlock && gConfig.cfg.wheelHeat >= 0) || gConfig.cfg.battPreheat)) {
+    if (gState.f3B3_vehCtrl2.valid && ((gConfig.cfg.heatOverride && gConfig.cfg.heatConfigUnlock && gConfig.cfg.wheelHeat >= 0) || gConfig.cfg.battPreheat)) {
       uint8_t out[8];
       memcpy(out, gState.f3B3_vehCtrl2.data, 8);
       apply3B3(out);
@@ -182,7 +183,7 @@ private:
   }
 
   static void apply3B3(uint8_t out[8]) {
-    if (gConfig.cfg.heatConfigUnlock && gConfig.cfg.wheelHeat >= 0) {
+    if (gConfig.cfg.heatOverride && gConfig.cfg.heatConfigUnlock && gConfig.cfg.wheelHeat >= 0) {
       if (gConfig.cfg.wheelHeat == 0) {
         out[4] &= static_cast<uint8_t>(~0x02U); // bit 33 UI_steeringWheelHeatReq = 0
       } else {

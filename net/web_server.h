@@ -88,10 +88,11 @@ private:
     j += "\"bTemp\":" + String(gState.battTempAvgC, 1) + ",";
     j += "\"bMin\":" + String(gState.battTempMinC, 1) + ",";
     j += "\"bMax\":" + String(gState.battTempMaxC, 1) + ",";
-    j += "\"bHeat\":" + String((gState.battHeatActive || gConfig.cfg.battPreheat) ? 1 : 0) + ",";
+    j += "\"bHeat\":" + String(gConfig.cfg.battPreheat ? 1 : 0) + ",";
     j += "\"wDuty\":" + String(gState.wheelDutyPct) + ",";
     j += "\"wOn\":" + String(gState.wheelHeaterOn ? 1 : 0) + ",";
     j += "\"wAct\":" + String(gState.actualWheelLvl) + ",";
+    j += "\"wStk\":" + String(gState.stockWheelLvl) + ",";
     j += "\"sAct\":[";
     for (int i = 0; i < 5; ++i) {
       if (i) j += ',';
@@ -168,6 +169,7 @@ private:
     j += "\"fsdViz\":" + String(c.fsdViz ? 1 : 0) + ",";
     j += "\"vizPause\":" + String(c.fsdVizPauseOnAp ? 1 : 0) + ",";
     j += "\"sum85\":" + String(c.summon85m ? 1 : 0) + ",";
+    j += "\"htOn\":" + String(c.heatOverride ? 1 : 0) + ",";
     j += "\"wHeat\":" + String(c.wheelHeat) + ",";
     j += "\"sHeat\":[";
     for (int i = 0; i < 5; ++i) {
@@ -232,6 +234,7 @@ private:
       pushAp = true;
     }
 
+    if (has("htOn"))     { c.heatOverride = (val("htOn") != 0); saveNeeded = true; pushHeat = true; }
     if (has("wHeat"))    { c.wheelHeat = constrain(val("wHeat"), -1, 3); saveNeeded = true; pushHeat = true; }
     for (int i = 0; i < 5; ++i) {
       char key[4];
@@ -246,13 +249,9 @@ private:
 
     if (has("preset")) {
       String p = _srv.arg("preset");
-      if (p == "max_heat") {
-        c.wheelHeat = 3;
-        for (int i = 0; i < 5; ++i) c.seatHeat[i] = 3;
-        saveNeeded = true;
-        pushHeat   = true;
-      } else if (p == "all_stock") {
-        c.wheelHeat  = -1;
+      if (p == "all_stock") {
+        c.heatOverride    = false;
+        c.wheelHeat       = -1;
         for (int i = 0; i < 5; ++i) c.seatHeat[i] = -1;
         c.battPreheat     = false;
         c.pedalMode       = -1;

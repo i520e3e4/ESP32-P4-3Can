@@ -43,6 +43,7 @@ struct AppConfig {
   bool    summon85m;
 
   // Cabin, Thermal & Powertrain
+  bool    heatOverride;    // Master enable for custom wheel/seat heating overrides
   int8_t  wheelHeat;       // -1: Stock, 0: Off, 1: Auto, 2: Lvl1, 3: Lvl2
   int8_t  seatHeat[5];     // FL, FR, RL, RC, RR: -1: Stock, 0..3: Off..Lvl3
   bool    heatConfigUnlock;
@@ -74,6 +75,7 @@ struct AppConfig {
     fsdVizPauseOnAp = true;
     summon85m       = false;
 
+    heatOverride = false;
     wheelHeat = -1;
     for (int i = 0; i < 5; ++i) seatHeat[i] = -1;
     heatConfigUnlock = false;
@@ -126,6 +128,7 @@ public:
     cfg.fsdVizPauseOnAp = p.getBool("viz_pau", cfg.fsdVizPauseOnAp);
     cfg.summon85m       = p.getBool("sum85", cfg.summon85m);
 
+    cfg.heatOverride = p.getBool("ht_on", cfg.heatOverride);
     cfg.wheelHeat = p.getChar("wh_heat", cfg.wheelHeat);
     for (int i = 0; i < 5; ++i) {
       char key[8];
@@ -205,6 +208,7 @@ public:
     p.putBool("viz_pau", cfg.fsdVizPauseOnAp);
     p.putBool("sum85", cfg.summon85m);
 
+    p.putBool("ht_on", cfg.heatOverride);
     p.putChar("wh_heat", cfg.wheelHeat);
     for (int i = 0; i < 5; ++i) {
       char key[8];
