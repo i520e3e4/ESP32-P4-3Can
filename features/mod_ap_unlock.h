@@ -173,8 +173,15 @@ private:
 
     if (mux == 0) {
       // Traffic Light & Stop Sign Control (TLSSC): bit 38 & bit 39
+      // Automatically release override when blocked by highway or NOA condition
       if (gConfig.cfg.apTierMode >= 1) {
-        out[4] |= 0xC0U; // bit 38 (0x40) + bit 39 (0x80)
+        bool tlsscBlocked = (gConfig.cfg.tlsscHighwayBlock && gState.isHighway) ||
+                            (gConfig.cfg.tlsscNoaBlock && gState.isNoaActive());
+        if (tlsscBlocked) {
+          out[4] &= static_cast<uint8_t>(~0xC0U);
+        } else {
+          out[4] |= 0xC0U; // bit 38 (0x40) + bit 39 (0x80)
+        }
         out[7] |= 0x80U; // mux valid bit 63
         touched = true;
       }

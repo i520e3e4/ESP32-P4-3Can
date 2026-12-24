@@ -37,6 +37,8 @@ struct AppConfig {
   bool    continuousAp;
   bool    dmsSuppress;
   uint8_t apTierMode;      // 0: Stock, 1: Traffic Light, 2: 2+2 Nav, 3: 3+3 Full
+  bool    tlsscHighwayBlock; // Pause TLSSC on controlled-access highways (0x238)
+  bool    tlsscNoaBlock;     // Pause TLSSC during NOA (0x399 apState == 5)
   bool    fastBootRestore; // Restore pre-sleep CAN snapshot immediately on wake-up
   bool    fsdViz;
   bool    fsdVizPauseOnAp;
@@ -69,8 +71,10 @@ struct AppConfig {
     autoBlinker     = false;
     continuousAp    = false;
     dmsSuppress     = false;
-    apTierMode      = 0;
-    fastBootRestore = true;
+    apTierMode        = 0;
+    tlsscHighwayBlock = true;
+    tlsscNoaBlock     = true;
+    fastBootRestore   = true;
     fsdViz          = false;
     fsdVizPauseOnAp = true;
     summon85m       = false;
@@ -122,8 +126,10 @@ public:
     cfg.autoBlinker     = p.getBool("blinker", cfg.autoBlinker);
     cfg.continuousAp    = p.getBool("cont_ap", cfg.continuousAp);
     cfg.dmsSuppress     = p.getBool("dms_off", cfg.dmsSuppress);
-    cfg.apTierMode      = p.getUChar("ap_tier", cfg.apTierMode);
-    cfg.fastBootRestore = p.getBool("fb_rst", cfg.fastBootRestore);
+    cfg.apTierMode        = p.getUChar("ap_tier", cfg.apTierMode);
+    cfg.tlsscHighwayBlock = p.getBool("tl_hwy", cfg.tlsscHighwayBlock);
+    cfg.tlsscNoaBlock     = p.getBool("tl_noa", cfg.tlsscNoaBlock);
+    cfg.fastBootRestore   = p.getBool("fb_rst", cfg.fastBootRestore);
     cfg.fsdViz          = p.getBool("fsd_viz", cfg.fsdViz);
     cfg.fsdVizPauseOnAp = p.getBool("viz_pau", cfg.fsdVizPauseOnAp);
     cfg.summon85m       = p.getBool("sum85", cfg.summon85m);
@@ -203,6 +209,8 @@ public:
     p.putBool("cont_ap", cfg.continuousAp);
     p.putBool("dms_off", cfg.dmsSuppress);
     p.putUChar("ap_tier", cfg.apTierMode);
+    p.putBool("tl_hwy", cfg.tlsscHighwayBlock);
+    p.putBool("tl_noa", cfg.tlsscNoaBlock);
     p.putBool("fb_rst", cfg.fastBootRestore);
     p.putBool("fsd_viz", cfg.fsdViz);
     p.putBool("viz_pau", cfg.fsdVizPauseOnAp);

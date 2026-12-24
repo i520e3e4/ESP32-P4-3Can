@@ -1121,7 +1121,23 @@ html, body {
           保持原车配置，不主动发送 0x331 覆盖报文。
         </div>
 
-        <div class="ctrl-row" style="padding:14px 0 0;margin-top:12px;border-top:1px solid var(--border);border-bottom:none">
+        <div id="rowTlHwy" class="ctrl-row" style="padding:12px 0;margin-top:12px;border-top:1px solid var(--border)">
+          <div>
+            <div class="c-title">高速公路自动解除红绿灯识别</div>
+            <div class="c-desc">在封闭高速路行驶时自动暂停 TLSSC 覆盖，避免高速误识别干扰</div>
+          </div>
+          <button id="swTlHwy" class="tswitch" onclick="toggleTlsscGuard('tlHwy', '高速公路自动解除')"></button>
+        </div>
+
+        <div id="rowTlNoa" class="ctrl-row" style="padding:12px 0">
+          <div>
+            <div class="c-title">NOA 导航辅助期间自动解除</div>
+            <div class="c-desc">仅在普通车道保持期间激活红绿灯识别，进入 NOA 时自动释放覆盖</div>
+          </div>
+          <button id="swTlNoa" class="tswitch" onclick="toggleTlsscGuard('tlNoa', 'NOA 期间自动解除')"></button>
+        </div>
+
+        <div class="ctrl-row" style="padding:12px 0 0;border-bottom:none">
           <div>
             <div class="c-title">断电前报文镜像快速恢复</div>
             <div class="c-desc" id="snapStatusDesc">休眠前保存原车 0x331/0x3FD 基准帧，下次通电首帧毫秒级恢复覆盖以降低冷启动车机重启概率</div>
@@ -1314,14 +1330,11 @@ html, body {
         <div class="ctrl-row" style="padding:2px 2px 12px;border-bottom:1px solid var(--border)">
           <div>
             <div class="c-title">开启自定义加热</div>
-            <div class="c-desc" id="htOnDesc">关闭时仅显示原车当前挡位，不发送覆盖报文；开启后可点击上方方向盘与座椅调节</div>
+            <div class="c-desc" id="htOnDesc">关闭时自动恢复原厂温控，仅显示原车挡位；开启后可点击上方方向盘与座椅调节</div>
           </div>
           <button id="swHtOn" class="tswitch" onclick="toggleBool('htOn', '自定义加热')"></button>
         </div>
-        <div class="climate-actions" style="margin-top:12px">
-          <button class="t-btn" style="flex:1" onclick="apiSet({preset:'all_stock'}, '已恢复原厂温控')">全部回原厂</button>
-        </div>
-        <div class="ctrl-row" style="padding:14px 2px 2px;border:none">
+        <div class="ctrl-row" style="padding:12px 2px 2px;border:none">
           <div>
             <div class="c-title">寒冷套件配置位解锁</div>
             <div class="c-desc">未付费开通方向盘或后排加热的老款车型需保持开启（开启自定义加热后生效）</div>
@@ -1630,103 +1643,151 @@ html, body {
     </div>
 
     <div class="sub-content">
-      <div class="sec-label">热管理系统实时回路示意图</div>
-      <div class="card-block" style="padding:10px">
-        <svg viewBox="0 0 360 368" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg">
-          <!-- Outer Service Schematic Panels -->
-          <rect x="2" y="2" width="356" height="364" rx="14" fill="#0d0f14" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
-          <rect x="8" y="72" width="344" height="148" rx="10" fill="#12151c" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-          <rect x="8" y="226" width="166" height="134" rx="10" fill="#12151c" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-          <rect x="186" y="226" width="166" height="134" rx="10" fill="#12151c" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      <div class="sec-label" style="display:flex;justify-content:space-between;align-items:center">
+        <span>热管理系统实时回路示意图</span>
+        <span id="thModeChip" style="font-size:11px;color:#60a5fa;font-weight:600">--</span>
+      </div>
+      <div class="card-block" style="padding:8px">
+        <svg viewBox="0 0 360 374" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg">
+          <rect width="360" height="374" rx="12" fill="#0d1016"/>
+          <rect x="6" y="73" width="348" height="150" rx="10" fill="none" stroke="#252a36" stroke-width="1"/>
+          <rect x="8" y="229" width="118" height="139" rx="10" fill="none" stroke="#252a36" stroke-width="1"/>
+          <rect x="252" y="229" width="102" height="139" rx="10" fill="none" stroke="#252a36" stroke-width="1"/>
 
-          <text x="16" y="86" font-size="9.5" font-weight="700" fill="#6b7280">SUPERMANIFOLD · 八通阀热泵总成</text>
-          <text x="16" y="240" font-size="9.5" font-weight="700" fill="#60a5fa">POWERTRAIN LOOP · 动力回路</text>
-          <text x="194" y="240" font-size="9.5" font-weight="700" fill="#a855f7">BATTERY &amp; COMPUTE · 电池与计算</text>
-
-          <!-- Static Base Pipes -->
-          <g fill="none" stroke="#262b36" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M180 64 V116"/>
-            <path d="M150 138 H86 V196 Q86 206 96 206 H124 V226"/>
-            <path d="M210 138 H274 V196 Q274 206 264 206 H244 V226"/>
-            <path d="M168 164 V206 H92 V226"/>
-            <path d="M192 164 V206 H276 V226"/>
-            <path d="M114 96 H154 V116"/>
-            <path d="M246 96 H206 V116"/>
+          <!-- Coolant Pipe Base & Dynamic Mode Routing (16 segments) -->
+          <g id="thPipes" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M180 120 V64 Q180 51 192 51 Q204 51 204 64 V120" stroke="#334155"/>
+            <path d="M180 120 V124 Q180 132 192 132 Q204 132 204 124 V120" stroke="#334155"/>
+            <path d="M110 344 V350 Q110 358 102 358 H94 Q86 358 86 350 V69 Q86 61 94 61 H139 Q147 61 147 69 V92 L156 101 V120" stroke="#334155"/>
+            <path d="M200 159 V170 Q200 178 192 178 H137 Q129 178 129 170 V113 Q129 104 119.5 104 Q110 104 110 113 V344" stroke="#334155"/>
+            <path d="M156 159 V197 Q156 205 164 205 H255 Q263 205 263 213 V350 Q263 358 271 358 H279 Q287 358 287 350 V183 Q287 175 279 175 H232 Q224 175 224 167 V159" stroke="#334155"/>
+            <path d="M180 159 V183 Q180 191 188 191 H254 Q262 191 262 183 V151" stroke="#334155"/>
+            <path d="M262 129 V111 Q262 101 252 101 H234 Q224 101 224 111 V120" stroke="#334155"/>
+            <path d="M156 120 V159" stroke="#334155"/>
+            <path d="M180 120 V159" stroke="none"/>
+            <path d="M224 120 V159" stroke="#334155"/>
+            <path d="M180 159 V151 Q180 141 190 141 Q200 141 200 151 V159" stroke="#334155"/>
+            <path d="M224 159 V152 Q224 142 212 142 Q200 142 200 152 V159" stroke="none"/>
+            <path d="M224 120 V124 Q224 133 214 133 Q204 133 204 124 V120" stroke="none"/>
+            <path d="M204 120 V146 Q204 152 200 156 V159" stroke="none"/>
+            <path d="M156 120 V124 Q156 132 168 132 Q180 132 180 124 V120" stroke="none"/>
+            <path d="M156 159 V155 Q156 146 168 146 Q180 146 180 155 V159" stroke="none"/>
           </g>
 
-          <!-- Animated Live Coolant Pipes -->
-          <path id="pipeRad" d="M180 64 V116" fill="none" stroke="#38bdf8" stroke-width="2.6" opacity="0.55"/>
-          <path id="pipePt"  d="M150 138 H86 V206 H108 V226" fill="none" stroke="#3e6ae1" stroke-width="2.8" opacity="0.85"/>
-          <path id="pipeBat" d="M210 138 H274 V206 H252 V226" fill="none" stroke="#a855f7" stroke-width="2.8" opacity="0.85"/>
-          <path id="pipeCab" d="M246 96 H206 V116" fill="none" stroke="#818cf8" stroke-width="2.6" opacity="0.75"/>
+          <text x="16" y="76" font-size="8.5" font-weight="600" fill="#64748b">Supermanifold</text>
+          <text x="16" y="232" font-size="8.5" font-weight="600" fill="#64748b">Powertrain Loop</text>
+          <text x="268" y="232" font-size="8.5" font-weight="600" fill="#64748b">Battery Loop</text>
 
-          <!-- Ambient Header -->
-          <circle cx="18" cy="18" r="3" fill="#38bdf8"/>
-          <text id="svgAmbTxt" x="26" y="21" font-size="10" font-weight="600" fill="#cbd5e1">环境温度 --.-°C</text>
-
-          <!-- Radiator & Fan Shroud -->
-          <rect x="134" y="26" width="92" height="38" rx="6" fill="#181c25" stroke="rgba(255,255,255,0.16)" stroke-width="1.1"/>
-          <text x="140" y="37" font-size="8.5" font-weight="600" fill="#94a3b8">散热器</text>
-          <circle cx="180" cy="44" r="13.5" fill="#101319" stroke="#475569" stroke-width="1.2"/>
-          <g id="thFanGrp">
-            <path d="M180 33 L183 41 L180 44 L177 41 Z M191 44 L183 47 L180 44 L183 41 Z M180 55 L177 47 L180 44 L183 47 Z M169 44 L177 41 L180 44 L177 47 Z" fill="#64748b"/>
+          <!-- Ambient & Radiator -->
+          <circle cx="152" cy="15" r="3" fill="#38bdf8"/>
+          <text x="159" y="18.3" font-size="9" fill="#94a3b8">环境温度: <tspan id="svgAmbTxt" fill="#f1f5f9" font-weight="600">--°C</tspan></text>
+          <rect x="152" y="31" width="77" height="40" rx="4" fill="#161a24" stroke="#334155" stroke-width="1"/>
+          <text x="156" y="39" font-size="7.5" fill="#94a3b8">散热器</text>
+          <rect x="177" y="36" width="30" height="30" rx="4" fill="#0f131b" stroke="#475569" stroke-width="0.9"/>
+          <circle cx="192" cy="51" r="12.5" fill="none" stroke="#334155" stroke-width="0.8"/>
+          <g id="thFanGrp" style="transform-origin:192px 51px">
+            <path d="M192 40 L194.5 48 L192 51 L189.5 48 Z M203 51 L195 53.5 L192 51 L195 48.5 Z M192 62 L189.5 54 L192 51 L194.5 54 Z M181 51 L189 48.5 L192 51 L189 53.5 Z" fill="#64748b"/>
           </g>
-          <circle cx="180" cy="44" r="2.6" fill="#cbd5e1"/>
-          <text x="234" y="38" font-size="9" fill="#94a3b8">主动进气格栅</text>
-          <text id="svgCabHdr" x="234" y="51" font-size="9.5" font-weight="600" fill="#a5b4fc">座舱 --.-°C · 鼓风 0</text>
+          <circle cx="192" cy="51" r="2.4" fill="#cbd5e1"/>
+          <line x1="229" y1="40" x2="237" y2="24" stroke="#475569" stroke-width="0.9"/>
+          <line x1="207" y1="51" x2="237" y2="45" stroke="#475569" stroke-width="0.9"/>
+          <circle cx="241" cy="21" r="3" fill="#22c55e"/>
+          <text x="248" y="24" font-size="9" fill="#e2e8f0">散热器</text>
+          <text x="250" y="34" font-size="8" fill="#64748b">状态: 正常</text>
+          <circle cx="241" cy="44" r="3" fill="#38bdf8"/>
+          <text x="248" y="47" font-size="9" fill="#e2e8f0">散热风扇</text>
+          <text x="250" y="57" font-size="8" fill="#94a3b8">RPM: <tspan id="thFanRpm" fill="#f1f5f9" font-weight="600">--</tspan></text>
 
-          <!-- LCC (Left) & Chiller (Right) -->
-          <rect x="64" y="84" width="52" height="28" rx="5" fill="#171b24" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
-          <text x="90" y="96" text-anchor="middle" font-size="8.5" font-weight="700" fill="#e2e8f0">LCC</text>
-          <text x="90" y="107" text-anchor="middle" font-size="7.5" fill="#38bdf8">液冷冷凝器</text>
+          <!-- LCC & Chiller -->
+          <rect x="93" y="80" width="48" height="35" rx="4" fill="#161a24" stroke="#334155" stroke-width="1"/>
+          <text x="98" y="88" font-size="7.5" fill="#94a3b8">LCC</text>
+          <rect x="95" y="92" width="44" height="10" rx="2" fill="#1e293b"/>
+          <text x="117" y="99.5" text-anchor="middle" font-size="6.8" fill="#38bdf8">冷媒热交换</text>
 
-          <rect x="244" y="84" width="56" height="28" rx="5" fill="#171b24" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
-          <text x="272" y="96" text-anchor="middle" font-size="8.5" font-weight="700" fill="#e2e8f0">Chiller</text>
-          <text id="svgEvapTxt" x="272" y="107" text-anchor="middle" font-size="7.5" fill="#818cf8">蒸发 --.-°C</text>
+          <rect x="232" y="80" width="44" height="33" rx="4" fill="#161a24" stroke="#334155" stroke-width="1"/>
+          <text x="237" y="88" font-size="7.5" fill="#94a3b8">Chiller</text>
+          <rect x="234" y="92" width="40" height="10" rx="2" fill="#1e293b"/>
+          <text id="svgEvapTxt" x="254" y="99.5" text-anchor="middle" font-size="6.8" fill="#818cf8">--°C</text>
 
-          <!-- Center Octovalve -->
-          <rect x="148" y="116" width="64" height="48" rx="10" fill="#1b2130" stroke="#3e6ae1" stroke-width="1.5"/>
-          <text x="180" y="135" text-anchor="middle" font-size="10.5" font-weight="700" fill="#f8fafc">八通阀</text>
-          <text x="180" y="149" text-anchor="middle" font-size="8.5" fill="#93c5fd">Octovalve</text>
+          <!-- Octovalve -->
+          <path d="M163 120 H144 Q140 120 140 124 V155 Q140 159 144 159 H150 M226 120 H235 Q239 120 239 124 V155 Q239 159 235 159 H232" fill="none" stroke="#475569" stroke-width="1.4"/>
+          <circle cx="170" cy="120.5" r="3" fill="#3b82f6"/>
+          <text x="177" y="124" font-size="9" font-weight="600" fill="#f1f5f9">八通阀</text>
+          <text id="thValveMode" x="150" y="168" font-size="8.5" font-weight="600" fill="#93c5fd">--</text>
 
-          <!-- PT Pump (Left) & Battery Pump (Right) -->
-          <circle cx="86" cy="142" r="11" fill="#171b24" stroke="#3e6ae1" stroke-width="1.4"/>
-          <circle cx="86" cy="142" r="3.5" fill="#60a5fa"/>
-          <text x="18" y="138" font-size="9" font-weight="600" fill="#cbd5e1">动力水泵</text>
-          <text id="svgPtFlw" x="18" y="150" font-size="9.5" font-weight="700" fill="#60a5fa">--.- LPM</text>
-          <text id="svgPtIn" x="18" y="176" font-size="9" fill="#94a3b8">进水 --.-°C</text>
+          <!-- PT Pump & Battery Pump -->
+          <circle cx="88.4" cy="140.5" r="10.5" fill="#171b24" stroke="#3b82f6" stroke-width="1.3"/>
+          <circle cx="88.4" cy="140.5" r="3.5" fill="#60a5fa"/>
+          <circle cx="259.6" cy="136.5" r="10.5" fill="#171b24" stroke="#a855f7" stroke-width="1.3"/>
+          <circle cx="259.6" cy="136.5" r="3.5" fill="#c084fc"/>
 
-          <circle cx="274" cy="142" r="11" fill="#171b24" stroke="#a855f7" stroke-width="1.4"/>
-          <circle cx="274" cy="142" r="3.5" fill="#c084fc"/>
-          <text x="292" y="138" font-size="9" font-weight="600" fill="#cbd5e1">电池水泵</text>
-          <text id="svgBatFlw" x="292" y="150" font-size="9.5" font-weight="700" fill="#c084fc">--.- LPM</text>
-          <text id="svgBatIn" x="292" y="176" font-size="9" fill="#94a3b8">进水 --.-°C</text>
+          <circle cx="14" cy="136" r="3" fill="#3b82f6"/>
+          <text x="21" y="139" font-size="8.5" fill="#e2e8f0">动力水泵</text>
+          <text x="23" y="150" font-size="8" fill="#94a3b8">RPM: <tspan id="thPumpPt" fill="#60a5fa" font-weight="600">--</tspan></text>
 
-          <!-- Coolant Bottle -->
-          <rect x="102" y="182" width="44" height="22" rx="4" fill="#1a1e28" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
-          <text x="124" y="196" text-anchor="middle" font-size="8" fill="#94a3b8">膨胀水壶</text>
+          <circle cx="281" cy="133" r="3" fill="#a855f7"/>
+          <text x="288" y="136" font-size="8.5" fill="#e2e8f0">电池水泵</text>
+          <text x="290" y="147" font-size="8" fill="#94a3b8">RPM: <tspan id="thPumpBat" fill="#c084fc" font-weight="600">--</tspan></text>
 
-          <!-- Powertrain Loop Boxes (Bottom Left) -->
-          <rect x="16" y="248" width="150" height="46" rx="7" fill="#171b24" stroke="rgba(62,106,225,0.35)" stroke-width="1"/>
-          <text x="24" y="263" font-size="9" font-weight="600" fill="#cbd5e1">PCS / DCDC 电源转换</text>
-          <text id="svgPcsT" x="24" y="282" font-size="13" font-weight="700" fill="#60a5fa">--.-°C</text>
-          <text id="svgPtTemp" x="158" y="282" text-anchor="end" font-size="9.5" fill="#94a3b8">回路 --.-°C</text>
+          <!-- PT Loop Inlet, Coolant Bottle, Battery Loop Inlet -->
+          <circle cx="86" cy="198" r="7" fill="none" stroke="#3b82f6" stroke-width="1.4"/>
+          <circle cx="14" cy="189" r="3" fill="#3b82f6"/>
+          <text x="21" y="192" font-size="8.5" fill="#e2e8f0">动力回路进水</text>
+          <text x="23" y="203" font-size="8" fill="#94a3b8">温度: <tspan id="svgPtIn" fill="#f1f5f9">--°C</tspan></text>
+          <text x="23" y="213" font-size="8" fill="#94a3b8">流量: <tspan id="svgPtFlw" fill="#60a5fa">--</tspan></text>
 
-          <rect x="16" y="302" width="150" height="48" rx="7" fill="#171b24" stroke="rgba(62,106,225,0.35)" stroke-width="1"/>
-          <text x="24" y="317" font-size="9" font-weight="600" fill="#cbd5e1">后电驱油温 &amp; 油泵</text>
-          <text id="svgOilT" x="24" y="337" font-size="13" font-weight="700" fill="#60a5fa">--°C</text>
-          <text id="svgOilFlw" x="158" y="337" text-anchor="end" font-size="9.5" fill="#94a3b8">--.- LPM</text>
+          <rect x="96" y="189" width="46" height="24" rx="4" fill="#171b24" stroke="#334155" stroke-width="1"/>
+          <circle cx="102" cy="201" r="2.2" fill="#38bdf8"/>
+          <text x="107" y="199" font-size="7.5" fill="#cbd5e1">冷却液</text>
+          <text x="107" y="208" font-size="7.5" fill="#cbd5e1">膨胀壶</text>
 
-          <!-- Battery & Compute Loop Boxes (Bottom Right) -->
-          <rect x="194" y="248" width="150" height="46" rx="7" fill="#171b24" stroke="rgba(168,85,247,0.35)" stroke-width="1"/>
-          <text x="202" y="263" font-size="9" font-weight="600" fill="#cbd5e1">智驾 AP / 娱乐主机 MCU</text>
-          <text id="svgApTxt" x="202" y="282" font-size="12" font-weight="700" fill="#c084fc">AP --°C</text>
-          <text id="svgMcuTxt" x="336" y="282" text-anchor="end" font-size="11" font-weight="600" fill="#93c5fd">MCU --°C</text>
+          <circle cx="287" cy="192" r="7" fill="none" stroke="#a855f7" stroke-width="1.4"/>
+          <circle cx="299" cy="167" r="3" fill="#a855f7"/>
+          <text x="306" y="170" font-size="8.5" fill="#e2e8f0">电池回路</text>
+          <text x="306" y="180" font-size="8.5" fill="#e2e8f0">进水口</text>
+          <text x="299" y="196" font-size="8" fill="#94a3b8">温度: <tspan id="svgBatIn" fill="#f1f5f9">--°C</tspan></text>
+          <text x="299" y="206" font-size="8" fill="#94a3b8">流量: <tspan id="svgBatFlw" fill="#c084fc">--</tspan></text>
 
-          <rect x="194" y="302" width="150" height="48" rx="7" fill="#171b24" stroke="rgba(34,197,94,0.4)" stroke-width="1"/>
-          <text x="202" y="317" font-size="9" font-weight="600" fill="#cbd5e1">HV 高压动力电池包</text>
-          <text id="svgBatTemp" x="202" y="337" font-size="13" font-weight="700" fill="#4ade80">--.-°C</text>
-          <text id="svgBatMinMax" x="336" y="337" text-anchor="end" font-size="9" fill="#94a3b8">-- / --°C</text>
+          <!-- Powertrain Loop Boxes (Left) -->
+          <rect x="14" y="238" width="98" height="56" rx="5" fill="#141821" stroke="#2d3444" stroke-width="1"/>
+          <text x="19" y="247" font-size="8" fill="#94a3b8">PCS</text>
+          <text x="107" y="247" text-anchor="end" font-size="8" fill="#94a3b8">DCDC</text>
+          <circle cx="24" cy="258" r="3" fill="#60a5fa"/>
+          <text id="svgPcsT" x="31" y="261.5" font-size="10" font-weight="600" fill="#f1f5f9">--°C</text>
+          <line x1="18" y1="268" x2="108" y2="268" stroke="#262c3a"/>
+          <circle cx="24" cy="279" r="3" fill="#60a5fa"/>
+          <text id="svgChgT" x="31" y="282.5" font-size="10" font-weight="600" fill="#f1f5f9">--°C</text>
+          <text x="107" y="290" text-anchor="end" font-size="8" fill="#94a3b8">充电机</text>
+
+          <rect x="14" y="300" width="98" height="28" rx="5" fill="#141821" stroke="#2d3444" stroke-width="1"/>
+          <text x="19" y="309" font-size="7.8" fill="#94a3b8">前电驱逆变器</text>
+          <circle cx="24" cy="319" r="3" fill="#60a5fa"/>
+          <text id="svgInvFT" x="31" y="322.5" font-size="10" font-weight="600" fill="#f1f5f9">--°C</text>
+
+          <rect x="14" y="334" width="98" height="28" rx="5" fill="#141821" stroke="#2d3444" stroke-width="1"/>
+          <text x="19" y="343" font-size="7.8" fill="#94a3b8">后电驱逆变器</text>
+          <circle cx="24" cy="353" r="3" fill="#60a5fa"/>
+          <text id="svgInvRT" x="31" y="356.5" font-size="10" font-weight="600" fill="#f1f5f9">--°C</text>
+
+          <!-- Battery Loop Boxes (Right) -->
+          <rect x="258" y="238" width="90" height="58" rx="5" fill="#141821" stroke="#2d3444" stroke-width="1"/>
+          <text x="263" y="247" font-size="8" fill="#94a3b8">Autopilot 智驾</text>
+          <circle cx="304" cy="258" r="3" fill="#c084fc"/>
+          <text id="svgApTxt" x="311" y="261.5" font-size="10" font-weight="600" fill="#f1f5f9">--°C</text>
+          <line x1="262" y1="268" x2="344" y2="268" stroke="#262c3a"/>
+          <circle cx="304" cy="279" r="3" fill="#93c5fd"/>
+          <text id="svgMcuTxt" x="311" y="282.5" font-size="10" font-weight="600" fill="#f1f5f9">--°C</text>
+          <text x="343" y="292" text-anchor="end" font-size="7.8" fill="#94a3b8">娱乐主机 MCU</text>
+
+          <rect x="258" y="302" width="90" height="60" rx="5" fill="#141821" stroke="#2d3444" stroke-width="1"/>
+          <text x="263" y="311" font-size="8" fill="#94a3b8">HV 电池包</text>
+          <text x="343" y="311" text-anchor="end" font-size="8" fill="#94a3b8">最高</text>
+          <circle cx="304" cy="322" r="3" fill="#4ade80"/>
+          <text id="svgBatMax" x="311" y="325.5" font-size="10" font-weight="600" fill="#4ade80">--°C</text>
+          <line x1="262" y1="332" x2="344" y2="332" stroke="#262c3a"/>
+          <circle cx="304" cy="343" r="3" fill="#4ade80"/>
+          <text id="svgBatMin" x="311" y="346.5" font-size="10" font-weight="600" fill="#4ade80">--°C</text>
+          <text x="343" y="357" text-anchor="end" font-size="8" fill="#94a3b8">最低</text>
         </svg>
       </div>
 
@@ -1832,7 +1893,9 @@ const MOCK_STATE = {
     mcuOk: 1, mcuCpu: 55, mcuPcb: 53, apOk: 1, apSoc: 58,
     coolOk: 1, batIn: 32.5, ptIn: 38.0, amb: 18.5, batFlw: 12.4, ptFlw: 12.4,
     cabOk: 1, cabT: 22.0, evapT: 16.5, rpm: 1475, evapW: 0,
-    oilOk: 1, oilT: 44, oilFlw: 9.1, pcsOk: 1, pcsT: 39.2
+    oilOk: 1, oilT: 44, oilFlw: 9.1, pcsOk: 1, pcsT: 39.2, chgT: 38.0,
+    invFOk: 1, invFT: 41, invROk: 1, invRT: 42,
+    vitOk: 1, pBat: 1800, pPt: 2100, fan: 0, mdOk: 1, vMd: 0, hpReq: 2
   },
   bus: [
     {name:"BODY", port:1, txPin:20, rxPin:21, rx:18420, tx:64, blk:0, fresh:1, age:12, off:0, ok:1},
@@ -1840,7 +1903,7 @@ const MOCK_STATE = {
     {name:"PARTY", port:3, txPin:26, rxPin:27, rx:9650, tx:0, blk:0, fresh:1, age:25, off:0, ok:1}
   ],
   cfg: {
-    profile: 0, mdlOk: 1, skin: 1, nag: 1, blinker: 1, contAp: 1, dmsOff: 1, apTier: 2, fbRst: 1, snapOk: 1,
+    profile: 0, mdlOk: 1, skin: 1, nag: 1, blinker: 1, contAp: 1, dmsOff: 1, apTier: 2, tlHwy: 1, tlNoa: 1, fbRst: 1, snapOk: 1,
     fsdViz: 0, vizPause: 1, sum85: 1,
     wHeat: -1, sHeat: [-1,-1,-1,-1,-1], htOn: 0, htUnlock: 0, bPre: 0, bTgt: 35,
     pedal: -1, apChill: 1, brkMode: 1,
@@ -1973,7 +2036,7 @@ fetchState();
 
 function applyMockSet(p) {
   const c = MOCK_STATE.cfg;
-  ['nag','blinker','contAp','dmsOff','apTier','fbRst','fsdViz','vizPause','sum85','htOn','wHeat','htUnlock','bPre','bTgt','pedal','apChill','brkMode'].forEach(k => {
+  ['nag','blinker','contAp','dmsOff','apTier','tlHwy','tlNoa','fbRst','fsdViz','vizPause','sum85','htOn','wHeat','htUnlock','bPre','bTgt','pedal','apChill','brkMode'].forEach(k => {
     if (p[k] !== undefined) c[k] = Number(p[k]);
   });
   for (let i = 0; i < 5; i++) if (p['s'+i] !== undefined) c.sHeat[i] = Number(p['s'+i]);
@@ -1984,6 +2047,16 @@ function toggleBool(key, label) {
   if (!S) return;
   const next = S.cfg[key] ? 0 : 1;
   apiSet({[key]: next}, label ? (label + (next ? '已开启' : '已关闭')) : '');
+}
+
+function toggleTlsscGuard(key, label) {
+  if (!S) return;
+  if (S.cfg.apTier < 1) {
+    showToast('请先开启「红绿灯识别」、「2+2」或「3+3」等级');
+    return;
+  }
+  const next = S.cfg[key] ? 0 : 1;
+  apiSet({[key]: next}, label + (next ? '已开启' : '已关闭'));
 }
 
 function toggleVizPause() {
@@ -2484,6 +2557,10 @@ function render(d) {
     b.className = 'seg-opt' + (c.apTier === idx ? ' active-blue' : '');
   });
   document.getElementById('apTierDesc').textContent = tierDescs[c.apTier] || tierDescs[0];
+  setSw('swTlHwy', c.apTier >= 1 && c.tlHwy);
+  setSw('swTlNoa', c.apTier >= 1 && c.tlNoa);
+  document.getElementById('rowTlHwy').classList.toggle('is-locked', c.apTier < 1);
+  document.getElementById('rowTlNoa').classList.toggle('is-locked', c.apTier < 1);
   setSw('swFbRst', c.fbRst);
   document.getElementById('snapStatusDesc').textContent =
     (c.snapOk ? '[已缓存断电前原车镜像] ' : '[等待首次捕获原车镜像] ') +
@@ -2626,30 +2703,52 @@ function render(d) {
     }
   }
 
-  // Secondary View: Thermal Management & Chip Temperatures
+  // Secondary View: Thermal Management & Chip Temperatures (Service Schematic)
+  const thModeKey = !th.mdOk ? 'off' : (th.vMd === 3 ? 'ambient' : (th.vMd === 1 ? 'parallel' : (th.hpReq === 2 ? 'bypass' : 'series')));
+  const thModeMap = {bypass:'Series Radiator Bypass', ambient:'Ambient Source', series:'Series', parallel:'Parallel', off:'Off'};
+  const thDrawMap = {
+    bypass:  'ggbbbbbb-bb-----',
+    ambient: 'p-bbbppbp--bp---',
+    series:  'b-bbbbbbbb---b--',
+    parallel:'b-bbppp--p---bbp',
+    off:     'gggggggg-gg-----'
+  };
+  const activeKey = (th.vitOk && th.pBat === 0 && th.pPt === 0) ? 'off' : thModeKey;
+  const thModeLabel = th.mdOk ? (thModeMap[activeKey] || '--') : '--';
+  document.getElementById('thModeChip').textContent = thModeLabel;
+  document.getElementById('thValveMode').textContent = thModeLabel;
+  const pipesG = document.getElementById('thPipes');
+  if (pipesG) {
+    const pattern = thDrawMap[activeKey] || thDrawMap.off;
+    Array.from(pipesG.children).forEach((p, i) => {
+      const ch = pattern[i] || '-';
+      if (ch === '-') { p.setAttribute('stroke', 'none'); p.setAttribute('class', ''); }
+      else {
+        p.setAttribute('stroke', ch === 'b' ? '#3b82f6' : (ch === 'p' ? '#a855f7' : '#334155'));
+        p.setAttribute('class', (ch === 'b' || ch === 'p') ? 'cool-flow' : '');
+      }
+    });
+  }
   document.getElementById('thmAmbTop').textContent = th.coolOk ? ('车外 ' + th.amb.toFixed(1) + '°C') : '车外 --°C';
-  document.getElementById('svgAmbTxt').textContent = th.coolOk ? ('环境温度 ' + th.amb.toFixed(1) + '°C') : '环境温度 --.-°C';
-  document.getElementById('svgCabHdr').textContent = (th.cabOk ? ('座舱 ' + th.cabT.toFixed(1) + '°C') : '座舱 --.-°C') + ' · 鼓风 ' + (th.rpm || 0);
-  document.getElementById('svgEvapTxt').textContent = th.cabOk ? ('蒸发 ' + th.evapT.toFixed(1) + '°C') : '蒸发 --.-°C';
-  document.getElementById('svgPtFlw').textContent  = th.coolOk ? (th.ptFlw.toFixed(1) + ' LPM') : '--.- LPM';
-  document.getElementById('svgPtIn').textContent   = th.coolOk ? ('进水 ' + th.ptIn.toFixed(1) + '°C') : '进水 --.-°C';
-  document.getElementById('svgBatFlw').textContent = th.coolOk ? (th.batFlw.toFixed(1) + ' LPM') : '--.- LPM';
-  document.getElementById('svgBatIn').textContent  = th.coolOk ? ('进水 ' + th.batIn.toFixed(1) + '°C') : '进水 --.-°C';
-  document.getElementById('svgPcsT').textContent   = th.pcsOk  ? (th.pcsT.toFixed(1) + '°C') : '--.-°C';
-  document.getElementById('svgPtTemp').textContent = th.coolOk ? ('回路 ' + th.ptIn.toFixed(1) + '°C') : '回路 --.-°C';
-  document.getElementById('svgOilT').textContent   = th.oilOk  ? (th.oilT + '°C') : '--°C';
-  document.getElementById('svgOilFlw').textContent = th.oilOk  ? (th.oilFlw.toFixed(1) + ' LPM') : '--.- LPM';
-  document.getElementById('svgApTxt').textContent  = th.apOk   ? ('AP ' + th.apSoc + '°C') : 'AP --°C';
-  document.getElementById('svgMcuTxt').textContent = th.mcuOk  ? ('MCU ' + th.mcuCpu + '°C') : 'MCU --°C';
-  document.getElementById('svgBatTemp').textContent   = d.bValid ? (d.bTemp.toFixed(1) + '°C') : '--.-°C';
-  document.getElementById('svgBatMinMax').textContent = d.bValid ? (d.bMin.toFixed(0) + ' / ' + d.bMax.toFixed(0) + '°C') : '-- / --°C';
+  document.getElementById('svgAmbTxt').textContent = th.coolOk ? (Math.round(th.amb) + ' °C') : '--°C';
+  document.getElementById('thFanRpm').textContent  = th.vitOk ? String(th.fan) : '--';
+  document.getElementById('thPumpPt').textContent  = th.vitOk ? String(th.pPt) : '--';
+  document.getElementById('thPumpBat').textContent = th.vitOk ? String(th.pBat) : '--';
+  document.getElementById('svgEvapTxt').textContent = th.cabOk ? (Math.round(th.evapT) + ' °C') : '--°C';
+  document.getElementById('svgPtIn').textContent   = th.coolOk ? (Math.round(th.ptIn) + ' °C') : '--°C';
+  document.getElementById('svgPtFlw').textContent  = th.coolOk ? (th.ptFlw.toFixed(1) + ' LPM') : '--';
+  document.getElementById('svgBatIn').textContent  = th.coolOk ? (Math.round(th.batIn) + ' °C') : '--°C';
+  document.getElementById('svgBatFlw').textContent = th.coolOk ? (th.batFlw.toFixed(1) + ' LPM') : '--';
+  document.getElementById('svgPcsT').textContent   = th.pcsOk  ? (Math.round(th.pcsT) + ' °C') : '--°C';
+  document.getElementById('svgChgT').textContent   = th.pcsOk  ? (Math.round(th.chgT) + ' °C') : '--°C';
+  document.getElementById('svgInvFT').textContent  = th.invFOk ? (th.invFT + ' °C') : '--°C';
+  document.getElementById('svgInvRT').textContent  = th.invROk ? (th.invRT + ' °C') : '--°C';
+  document.getElementById('svgApTxt').textContent  = th.apOk   ? (th.apSoc + ' °C') : '--°C';
+  document.getElementById('svgMcuTxt').textContent = th.mcuOk  ? (th.mcuCpu + ' °C') : '--°C';
+  document.getElementById('svgBatMax').textContent = d.bValid  ? (Math.round(d.bMax) + ' °C') : '--°C';
+  document.getElementById('svgBatMin').textContent = d.bValid  ? (Math.round(d.bMin) + ' °C') : '--°C';
   const fanGrp = document.getElementById('thFanGrp');
-  if (fanGrp) fanGrp.setAttribute('class', (th.coolOk && (th.batFlw > 0.5 || th.ptFlw > 0.5)) ? 'th-fan-spin' : '');
-
-  document.getElementById('pipeBat').setAttribute('class', (th.coolOk && th.batFlw > 0.2) ? 'cool-flow' : '');
-  document.getElementById('pipePt').setAttribute('class',  (th.coolOk && th.ptFlw > 0.2)  ? 'cool-flow' : '');
-  document.getElementById('pipeCab').setAttribute('class', (th.rpm > 100) ? 'cool-flow' : '');
-  document.getElementById('pipeRad').setAttribute('class', (th.coolOk && (th.batFlw > 0.2 || th.ptFlw > 0.2)) ? 'cool-flow' : '');
+  if (fanGrp) fanGrp.setAttribute('class', (th.vitOk && th.fan > 0) ? 'th-fan-spin' : '');
 
   document.getElementById('cardMcuCpu').textContent = th.mcuOk ? (th.mcuCpu + '°C') : '--°C';
   document.getElementById('cardMcuPcb').textContent = th.mcuOk ? ('主板 PCB: ' + th.mcuPcb + '°C') : '等待 0x353 报文';

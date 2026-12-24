@@ -124,7 +124,19 @@ private:
     j += "\"oilT\":" + String(gState.rearOilTempC) + ",";
     j += "\"oilFlw\":" + String(gState.rearOilFlowLpm, 1) + ",";
     j += "\"pcsOk\":" + String(gState.pcsTempValid ? 1 : 0) + ",";
-    j += "\"pcsT\":" + String(gState.pcsDcdcTempC, 1);
+    j += "\"pcsT\":" + String(gState.pcsDcdcTempC, 1) + ",";
+    j += "\"chgT\":" + String(gState.pcsChgTempC, 1) + ",";
+    j += "\"invFOk\":" + String(gState.invFrontValid ? 1 : 0) + ",";
+    j += "\"invFT\":" + String(gState.invFrontTempC) + ",";
+    j += "\"invROk\":" + String(gState.invRearValid ? 1 : 0) + ",";
+    j += "\"invRT\":" + String(gState.invRearTempC) + ",";
+    j += "\"vitOk\":" + String(gState.thVitalsValid ? 1 : 0) + ",";
+    j += "\"pBat\":" + String(gState.pumpBatRpm) + ",";
+    j += "\"pPt\":" + String(gState.pumpPtRpm) + ",";
+    j += "\"fan\":" + String(gState.radFanRpm) + ",";
+    j += "\"mdOk\":" + String(gState.thModeValid ? 1 : 0) + ",";
+    j += "\"vMd\":" + String(gState.valveMode) + ",";
+    j += "\"hpReq\":" + String(gState.hpReqMode);
     j += "},";
 
     // 3 CAN role statuses (BODY=0, CHASSIS=1, PARTY=2)
@@ -164,6 +176,10 @@ private:
     j += "\"contAp\":" + String(c.continuousAp ? 1 : 0) + ",";
     j += "\"dmsOff\":" + String(c.dmsSuppress ? 1 : 0) + ",";
     j += "\"apTier\":" + String(c.apTierMode) + ",";
+    j += "\"tlHwy\":" + String(c.tlsscHighwayBlock ? 1 : 0) + ",";
+    j += "\"tlNoa\":" + String(c.tlsscNoaBlock ? 1 : 0) + ",";
+    j += "\"hwy\":" + String(gState.isHighway ? 1 : 0) + ",";
+    j += "\"noa\":" + String(gState.isNoaActive() ? 1 : 0) + ",";
     j += "\"fbRst\":" + String(c.fastBootRestore ? 1 : 0) + ",";
     j += "\"snapOk\":" + String(gConfig.hasValidSnapshot() ? 1 : 0) + ",";
     j += "\"fsdViz\":" + String(c.fsdViz ? 1 : 0) + ",";
@@ -224,6 +240,8 @@ private:
       saveNeeded = true;
       pushAp = true;
     }
+    if (has("tlHwy"))    { c.tlsscHighwayBlock = (val("tlHwy") != 0); saveNeeded = true; pushAp = true; }
+    if (has("tlNoa"))    { c.tlsscNoaBlock     = (val("tlNoa") != 0); saveNeeded = true; pushAp = true; }
     if (has("fbRst"))    { c.fastBootRestore = (val("fbRst") != 0);    saveNeeded = true; }
     if (has("fsdViz"))   { c.fsdViz          = (val("fsdViz") != 0);   saveNeeded = true; pushAp = true; }
     if (has("vizPause")) { c.fsdVizPauseOnAp = (val("vizPause") != 0); saveNeeded = true; pushAp = true; }

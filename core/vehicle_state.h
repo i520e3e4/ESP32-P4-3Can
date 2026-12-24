@@ -78,6 +78,19 @@ public:
   float    rearOilFlowLpm = 0.0f;  // 0x395 DIR_oilPumpFlowActual
   bool     pcsTempValid   = false;
   float    pcsDcdcTempC   = 0.0f;  // 0x2A4 PCS_dcdcTemp
+  float    pcsChgTempC    = 0.0f;  // 0x2A4 PCS_chgPhA/B/C max
+  bool     invFrontValid  = false;
+  int16_t  invFrontTempC  = 0;     // 0x376 DIF_statorT
+  bool     invRearValid   = false;
+  int16_t  invRearTempC   = 0;     // 0x315 DIR_statorT
+  bool     thVitalsValid  = false;
+  uint16_t pumpBatRpm     = 0;     // 0x201 m0
+  uint16_t pumpPtRpm      = 0;     // 0x201 m0
+  uint16_t radFanRpm      = 0;     // 0x201 m0
+  bool     thModeValid    = false;
+  uint8_t  valveMode      = 0;     // 0x201 m1: 0=Series, 1=Parallel, 2=Blend, 3=Ambient
+  uint8_t  hpReqMode      = 0;     // 0x201 m1: 2=Series Bypass
+  bool     isHighway      = false; // 0x238 controlledAccess && gpsRoadMatch
 
   // Per-role bus telemetry
   BusTelemetry bus[BUS_COUNT];
@@ -102,6 +115,10 @@ public:
 
   bool isApActive() const {
     return apState >= 3 && apState <= 6;
+  }
+
+  bool isNoaActive() const {
+    return apState == 5;
   }
 
   bool isPark() const {
@@ -469,13 +486,71 @@ public:
         break;
       }
 
-      case 0x2A4: { // PCS_thermalStatus (8B, BODY) - PCS DCDC temp
+      case 0x2A4: { // PCS_thermalStatus (8B, BODY) - PCS DCDC & Charger temp
         if (dlc == 8 && role == BUS_BODY) {
+          int32_t rawA  = CanCodec::getSignedBitsLE(d, 0, 11);
+          int32_t rawB  = CanCodec::getSignedBitsLE(d, 11, 11);
+          int32_t rawC  = CanCodec::getSignedBitsLE(d, 22, 11);
           int32_t rawDc = CanCodec::getSignedBitsLE(d, 33, 11);
+          int32_t hotChg = max(rawA, max(rawB, rawC));
           if (rawDc > -1000 && rawDc < 1000) {
             pcsDcdcTempC = rawDc * 0.1f + 40.0f;
+            pcsChgTempC  = hotChg * 0.1f + 40.0f;
             pcsTempValid = true;
           }
+        }
+        break;
+      }
+
+      case 0x201: { // VCFRONT_status (8B) - Pumps, Fan & Octovalve mode
+        if (dlc == 8) {
+          uint8_t mux = d[0] & 0x07U;
+          if (mux == 0) {
+            pumpBatRpm    = static_cast<uint16_t>(CanCodec::getBitsLE(d, 3, 8) * 30U);
+            pumpPtRpm     = static_cast<uint16_t>(CanCodec::getBitsLE(d, 11, 8) * 30U);
+            radFanRpm     = static_cast<uint16_t>(CanCodec::getBitsLE(d, 19, 8) * 40U);
+            thVitalsValid = true;
+          } else if (mux == 1) {
+            valveMode   = CanCodec::getBitsLE(d, 32, 2);
+            hpReqMode   = CanCodec::getBitsLE(d, 51, 3);
+            thModeValid = true;
+          }
+        }
+        break;
+      }
+
+      case 0x376: { // DIF_temperature (8B) - Front Drive Inverter stator
+        if (dlc == 8 && (d[0] & 0x07U) == 0 && d[3] != 0) {
+          invFrontTempC = static_cast<int16_t>(d[3]) - 40;
+          invFrontValid = true;
+        }
+        break;
+      }
+
+      case 0x315: { // DIR_temperature (8B) - Rear Drive Inverter stator
+        if (dlc == 8 && (d[0] & 0x07U) == 0 && d[3] != 0) {
+          invRearTempC = static_cast<int16_t>(d[3]) - 40;
+          invRearValid = true;
+        }
+        break;
+      }
+
+      case 0x3FC: { // APP_boardTemperatures (8B, CHASSIS) - fallback if 0x5E9 m171 absent
+        if (dlc >= 1 && d[0] != 0 && !apTempValid) {
+          int16_t tBoard = static_cast<int16_t>(d[0]) - 128;
+          if (tBoard > -30 && tBoard < 130) {
+            apSocTempC  = tBoard;
+            apTempValid = true;
+          }
+        }
+        break;
+      }
+
+      case 0x238: { // UI_driverAssistMapData (8B) - Highway / controlled-access road context
+        if (dlc >= 5) {
+          bool gpsMatch   = ((d[3] >> 4) & 0x01U) != 0;
+          bool ctrlAccess = ((d[4] >> 5) & 0x01U) != 0;
+          isHighway = (gpsMatch && ctrlAccess);
         }
         break;
       }
