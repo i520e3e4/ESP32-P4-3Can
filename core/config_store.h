@@ -23,6 +23,7 @@ static constexpr uint32_t SNAPSHOT_MAGIC = 0x3343414EUL; // "3CAN"
 struct AppConfig {
   // Hardware & network
   uint8_t profile;
+  uint8_t carSkin;         // 0: 3, 1: Y, 2: S, 3: X
   int8_t  canTx[BUS_COUNT];
   int8_t  canRx[BUS_COUNT];
   char    wifiSsid[33];
@@ -50,11 +51,9 @@ struct AppConfig {
   bool    apAutoChill;
   uint8_t brakeStrobeMode; // 0: Off, 1: Hard Brake, 2: Sensitive
 
-  // Custom footer label
-  char    aboutText[65];
-
   void setDefaults() {
     profile = PROFILE_LEGACY_3Y;
+    carSkin = 1; // Default: Y exterior
     for (uint8_t i = 0; i < BUS_COUNT; ++i) {
       canTx[i] = DEFAULT_CAN_TX[i];
       canRx[i] = DEFAULT_CAN_RX[i];
@@ -81,8 +80,6 @@ struct AppConfig {
     pedalMode        = -1;
     apAutoChill      = false;
     brakeStrobeMode  = 0;
-
-    strlcpy(aboutText, "ESP32-P4-3Can 开源三路网关 · MIT", sizeof(aboutText));
   }
 };
 
@@ -100,6 +97,8 @@ public:
 
     cfg.profile = p.getUChar("profile", cfg.profile);
     if (cfg.profile >= PROFILE_COUNT) cfg.profile = PROFILE_LEGACY_3Y;
+    cfg.carSkin = p.getUChar("skin", cfg.carSkin);
+    if (cfg.carSkin > 3) cfg.carSkin = 1;
 
     cfg.canTx[0] = p.getChar("tx0", cfg.canTx[0]);
     cfg.canRx[0] = p.getChar("rx0", cfg.canRx[0]);
@@ -136,9 +135,6 @@ public:
     cfg.pedalMode        = p.getChar("pedal", cfg.pedalMode);
     cfg.apAutoChill      = p.getBool("ap_chl", cfg.apAutoChill);
     cfg.brakeStrobeMode  = p.getUChar("brk_st", cfg.brakeStrobeMode);
-
-    String about = p.getString("about", cfg.aboutText);
-    if (about.length() > 0) strlcpy(cfg.aboutText, about.c_str(), sizeof(cfg.aboutText));
 
     if (p.getBytesLength("snap_v1") == sizeof(CanSnapshotBlob)) {
       CanSnapshotBlob tmp = {};
@@ -183,6 +179,7 @@ public:
     if (!p.begin("p4_3can", false)) return;
 
     p.putUChar("profile", cfg.profile);
+    p.putUChar("skin", cfg.carSkin);
     p.putChar("tx0", cfg.canTx[0]);
     p.putChar("rx0", cfg.canRx[0]);
     p.putChar("tx1", cfg.canTx[1]);
@@ -215,7 +212,6 @@ public:
     p.putChar("pedal", cfg.pedalMode);
     p.putBool("ap_chl", cfg.apAutoChill);
     p.putUChar("brk_st", cfg.brakeStrobeMode);
-    p.putString("about", cfg.aboutText);
 
     p.end();
   }

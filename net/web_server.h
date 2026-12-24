@@ -131,6 +131,7 @@ private:
     const AppConfig& c = gConfig.cfg;
     j += "\"cfg\":{";
     j += "\"profile\":" + String(c.profile) + ",";
+    j += "\"skin\":" + String(c.carSkin) + ",";
     j += "\"nag\":" + String(c.nagKiller ? 1 : 0) + ",";
     j += "\"blinker\":" + String(c.autoBlinker ? 1 : 0) + ",";
     j += "\"contAp\":" + String(c.continuousAp ? 1 : 0) + ",";
@@ -159,8 +160,6 @@ private:
     j += "\"wfHide\":" + String(c.wifiHidden ? 1 : 0) + ",";
     j += "\"ssid\":";
     appendEscapedJson(j, c.wifiSsid);
-    j += ",\"about\":";
-    appendEscapedJson(j, c.aboutText);
     j += "},";
 
     // Network info
@@ -295,6 +294,9 @@ private:
     if (_srv.hasArg("profile")) {
       c.profile = constrain(_srv.arg("profile").toInt(), 0, PROFILE_COUNT - 1);
     }
+    if (_srv.hasArg("skin")) {
+      c.carSkin = constrain(_srv.arg("skin").toInt(), 0, 3);
+    }
 
     for (int i = 0; i < 3; ++i) {
       char ktx[5], krx[5];
@@ -331,11 +333,6 @@ private:
         c.wifiHidden = hid;
         needReboot   = true;
       }
-    }
-    if (_srv.hasArg("about")) {
-      String a = _srv.arg("about");
-      a.trim();
-      strlcpy(c.aboutText, a.c_str(), sizeof(c.aboutText));
     }
 
     gConfig.save();

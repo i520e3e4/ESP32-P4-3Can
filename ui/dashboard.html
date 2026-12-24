@@ -678,9 +678,9 @@ html, body {
     </div>
   </header>
 
-  <!-- Studio Lit Top-Down Vehicle Graphic -->
+  <!-- Studio Lit Top-Down Vehicle Graphic (4 Distinct Skins: 3 / Y / S / X) -->
   <div class="hero-stage">
-    <svg class="hero-svg" viewBox="0 0 360 304" xmlns="http://www.w3.org/2000/svg">
+    <svg class="hero-svg" viewBox="0 0 360 306" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <radialGradient id="floorGlow" cx="50%" cy="52%" r="48%">
           <stop offset="0%" stop-color="#3e6ae1" stop-opacity="0.20"/>
@@ -691,13 +691,13 @@ html, body {
           <stop offset="0%" stop-color="#232730"/>
           <stop offset="16%" stop-color="#454c5c"/>
           <stop offset="36%" stop-color="#687084"/>
-          <stop offset="50%" stop-color="#767f94"/>
+          <stop offset="50%" stop-color="#788196"/>
           <stop offset="64%" stop-color="#656d80"/>
           <stop offset="84%" stop-color="#424857"/>
           <stop offset="100%" stop-color="#22262f"/>
         </linearGradient>
         <linearGradient id="hoodHighlight" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.20"/>
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.21"/>
           <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
         </linearGradient>
         <linearGradient id="glassRoof" x1="0.15" y1="0" x2="0.85" y2="1">
@@ -707,7 +707,7 @@ html, body {
           <stop offset="100%" stop-color="#191f2b"/>
         </linearGradient>
         <linearGradient id="glassSheen" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.13"/>
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
           <stop offset="45%" stop-color="#ffffff" stop-opacity="0.02"/>
           <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
         </linearGradient>
@@ -717,65 +717,113 @@ html, body {
         </radialGradient>
       </defs>
 
-      <ellipse cx="180" cy="156" rx="112" ry="138" fill="url(#floorGlow)"/>
-      <ellipse cx="180" cy="156" rx="72" ry="124" fill="rgba(0,0,0,0.48)"/>
+      <ellipse cx="180" cy="156" rx="114" ry="140" fill="url(#floorGlow)"/>
+      <ellipse cx="180" cy="156" rx="74" ry="126" fill="rgba(0,0,0,0.48)"/>
 
       <g id="heroApLanes" opacity="0">
-        <path d="M104 284 C108 196, 113 108, 122 18" fill="none" stroke="rgba(62,106,225,0.22)" stroke-width="6" stroke-linecap="round"/>
-        <path d="M256 284 C252 196, 247 108, 238 18" fill="none" stroke="rgba(62,106,225,0.22)" stroke-width="6" stroke-linecap="round"/>
-        <path class="ap-beam" d="M104 284 C108 196, 113 108, 122 18" fill="none" stroke="#4e7cf6" stroke-width="2" stroke-linecap="round"/>
-        <path class="ap-beam" d="M256 284 C252 196, 247 108, 238 18" fill="none" stroke="#4e7cf6" stroke-width="2" stroke-linecap="round"/>
+        <path d="M100 286 C105 196, 111 108, 120 18" fill="none" stroke="rgba(62,106,225,0.22)" stroke-width="6" stroke-linecap="round"/>
+        <path d="M260 286 C255 196, 249 108, 240 18" fill="none" stroke="rgba(62,106,225,0.22)" stroke-width="6" stroke-linecap="round"/>
+        <path class="ap-beam" d="M100 286 C105 196, 111 108, 120 18" fill="none" stroke="#4e7cf6" stroke-width="2" stroke-linecap="round"/>
+        <path class="ap-beam" d="M260 286 C255 196, 249 108, 240 18" fill="none" stroke="#4e7cf6" stroke-width="2" stroke-linecap="round"/>
       </g>
 
-      <circle id="heroSummonRing" cx="180" cy="154" r="130" fill="none" stroke="#4e7cf6" stroke-width="1.2" stroke-dasharray="5 6" opacity="0"/>
+      <circle id="heroSummonRing" cx="180" cy="154" r="132" fill="none" stroke="#4e7cf6" stroke-width="1.2" stroke-dasharray="5 6" opacity="0"/>
 
-      <rect x="108" y="58" width="10" height="38" rx="4" fill="#090a0d"/>
-      <rect x="242" y="58" width="10" height="38" rx="4" fill="#090a0d"/>
-      <rect x="106" y="200" width="11" height="40" rx="4" fill="#090a0d"/>
-      <rect x="243" y="200" width="11" height="40" rx="4" fill="#090a0d"/>
+      <!-- ========== SKIN 0: 3 (Compact Fastback Sedan · Dual Roof Crossbeams) ========== -->
+      <g id="carSkin0" style="display:none">
+        <rect x="114" y="62" width="9" height="36" rx="4" fill="#090a0d"/>
+        <rect x="237" y="62" width="9" height="36" rx="4" fill="#090a0d"/>
+        <rect x="113" y="198" width="10" height="38" rx="4" fill="#090a0d"/>
+        <rect x="237" y="198" width="10" height="38" rx="4" fill="#090a0d"/>
+        <path d="M180 26 C209 26,229 39,237 60 C241 72,242 88,240 105 C237 128,237 166,240 190 C243 210,242 230,236 248 C229 266,210 276,180 276 C150 276,131 266,124 248 C118 230,117 210,120 190 C123 166,123 128,120 105 C118 88,119 72,123 60 C131 39,151 26,180 26 Z"
+              fill="url(#paintBody)" stroke="rgba(255,255,255,0.25)" stroke-width="1.15"/>
+        <path d="M180 28 C205 28,223 40,231 60 L225 94 Q180 83 135 94 L129 60 C137 40,155 28,180 28 Z" fill="url(#hoodHighlight)"/>
+        <path d="M120 104 L104 110 C100 112,101 116,106 116 L119 114 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
+        <path d="M240 104 L256 110 C260 112,259 116,254 116 L241 114 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
+        <path d="M134 88 C137 64,145 44,157 32 M226 88 C223 64,215 44,203 32" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
+        <path d="M125 56 L133 43 L150 36 M235 56 L227 43 L210 36" fill="none" stroke="#eef6ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M132 96 Q180 84 228 96 L224 168 L220 230 Q180 240 140 230 L136 168 Z" fill="url(#glassRoof)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+        <path d="M135 97 Q180 86 208 92 L160 232 Q145 230 140 228 L136 168 Z" fill="url(#glassSheen)"/>
+        <!-- Characteristic Sedan Dual Roof Crossbeams -->
+        <path d="M134 134 Q180 128 226 134" fill="none" stroke="#3c4250" stroke-width="3.2"/>
+        <path d="M136 178 Q180 181 224 178" fill="none" stroke="#3c4250" stroke-width="3"/>
+        <path d="M133 254 Q180 261 227 254" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+        <path d="M130 268 Q180 274 230 268" fill="none" stroke="#ef4444" stroke-width="2.3" stroke-linecap="round" opacity="0.8"/>
+      </g>
 
-      <path d="M180 20
-               C212 20, 234 34, 243 56
-               C248 68, 249 86, 247 104
-               C244 128, 244 166, 248 192
-               C251 212, 250 234, 243 252
-               C235 270, 214 280, 180 280
-               C146 280, 125 270, 117 252
-               C110 234, 109 212, 112 192
-               C116 166, 116 128, 113 104
-               C111 86, 112 68, 117 56
-               C126 34, 148 20, 180 20 Z"
-            fill="url(#paintBody)" stroke="rgba(255,255,255,0.25)" stroke-width="1.15"/>
+      <!-- ========== SKIN 1: Y (Athletic Crossover SUV · Seamless Full Panoramic Glass) ========== -->
+      <g id="carSkin1">
+        <rect x="108" y="58" width="10" height="38" rx="4" fill="#090a0d"/>
+        <rect x="242" y="58" width="10" height="38" rx="4" fill="#090a0d"/>
+        <rect x="106" y="200" width="11" height="40" rx="4" fill="#090a0d"/>
+        <rect x="243" y="200" width="11" height="40" rx="4" fill="#090a0d"/>
+        <path d="M180 20 C212 20,234 34,243 56 C248 68,249 86,247 104 C244 128,244 166,248 192 C251 212,250 234,243 252 C235 270,214 280,180 280 C146 280,125 270,117 252 C110 234,109 212,112 192 C116 166,116 128,113 104 C111 86,112 68,117 56 C126 34,148 20,180 20 Z"
+              fill="url(#paintBody)" stroke="rgba(255,255,255,0.25)" stroke-width="1.15"/>
+        <path d="M180 23 C208 23,228 36,236 58 L230 88 Q180 77 130 88 L124 58 C132 36,152 23,180 23 Z" fill="url(#hoodHighlight)"/>
+        <path d="M114 102 L97 108 C93 110,94 114,99 114 L113 112 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
+        <path d="M246 102 L263 108 C267 110,266 114,261 114 L247 112 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
+        <path d="M130 85 C133 60,142 39,155 27 M230 85 C227 60,218 39,205 27" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
+        <path d="M120 53 C126 40,136 33,149 29 M240 53 C234 40,224 33,211 29" fill="none" stroke="#eef6ff" stroke-width="2.2" stroke-linecap="round"/>
+        <!-- Unbroken Single-Piece Panoramic Glass Canopy (Only Front Header & Rear Hatch Seam) -->
+        <path d="M127 91 Q180 77 233 91 L229 170 L225 236 Q180 247 135 236 L131 170 Z" fill="url(#glassRoof)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+        <path d="M131 93 Q180 81 212 87 L158 238 Q142 236 135 234 L131 170 Z" fill="url(#glassSheen)"/>
+        <path d="M128 124 Q180 116 232 124" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="2"/>
+        <path d="M134 212 Q180 218 226 212" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1"/>
+        <path d="M127 259 Q180 267 233 259" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.1"/>
+        <path d="M126 272 Q180 279 234 272" fill="none" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round" opacity="0.8"/>
+      </g>
 
-      <path d="M180 23 C208 23, 228 36, 236 58 L230 88 Q180 77 130 88 L124 58 C132 36, 152 23, 180 23 Z"
-            fill="url(#hoodHighlight)"/>
+      <!-- ========== SKIN 2: S (Long Wide-Body Flagship GT Liftback) ========== -->
+      <g id="carSkin2" style="display:none">
+        <rect x="103" y="52" width="10" height="40" rx="4" fill="#090a0d"/>
+        <rect x="247" y="52" width="10" height="40" rx="4" fill="#090a0d"/>
+        <rect x="101" y="204" width="12" height="42" rx="4" fill="#090a0d"/>
+        <rect x="247" y="204" width="12" height="42" rx="4" fill="#090a0d"/>
+        <path d="M180 14 C216 14,239 29,248 52 C253 66,253 86,250 105 C246 132,246 168,251 196 C255 218,254 242,246 261 C237 280,215 290,180 290 C145 290,123 280,114 261 C106 242,105 218,109 196 C114 168,114 132,110 105 C107 86,107 66,112 52 C121 29,144 14,180 14 Z"
+              fill="url(#paintBody)" stroke="rgba(255,255,255,0.26)" stroke-width="1.2"/>
+        <path d="M180 17 C212 17,233 31,241 54 L234 92 Q180 80 126 92 L119 54 C127 31,148 17,180 17 Z" fill="url(#hoodHighlight)"/>
+        <!-- Characteristic S Front Nose Slot & Muscular Twin Power-Dome Creases -->
+        <path d="M154 18 Q180 15.5 206 18" fill="none" stroke="#111318" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M126 88 C129 58,139 34,153 21 M234 88 C231 58,221 34,207 21" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+        <path d="M156 84 L162 24 M204 84 L198 24" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="0.9"/>
+        <path d="M115 48 C122 35,134 28,149 25 M245 48 C238 35,226 28,211 25" fill="none" stroke="#eef6ff" stroke-width="2.3" stroke-linecap="round"/>
+        <path d="M110 104 L93 110 C89 112,90 116,95 116 L109 114 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
+        <path d="M250 104 L267 110 C271 112,270 116,265 116 L251 114 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
+        <path d="M124 94 Q180 80 236 94 L231 174 L226 244 Q180 255 134 244 L129 174 Z" fill="url(#glassRoof)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+        <path d="M128 96 Q180 84 214 90 L156 246 Q140 244 134 242 L129 174 Z" fill="url(#glassSheen)"/>
+        <path d="M125 132 Q180 124 235 132" fill="none" stroke="#363c49" stroke-width="2.6"/>
+        <path d="M128 176 Q180 179 232 176" fill="none" stroke="#363c49" stroke-width="2.8"/>
+        <path d="M124 267 Q180 275 236 267" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.1"/>
+        <path d="M122 281 Q180 288 238 281" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" opacity="0.82"/>
+      </g>
 
-      <path d="M114 102 L97 108 C93 110, 94 114, 99 114 L113 112 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
-      <path d="M246 102 L263 108 C267 110, 266 114, 261 114 L247 112 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
-
-      <path d="M130 85 C133 60, 142 39, 155 27" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
-      <path d="M230 85 C227 60, 218 39, 205 27" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
-
-      <path d="M120 53 C126 40, 136 33, 149 29" fill="none" stroke="#eef6ff" stroke-width="2.2" stroke-linecap="round" opacity="0.92"/>
-      <path d="M240 53 C234 40, 224 33, 211 29" fill="none" stroke="#eef6ff" stroke-width="2.2" stroke-linecap="round" opacity="0.92"/>
-
-      <path d="M127 92 Q180 78 233 92
-               L228 168 L224 236
-               Q180 247 136 236
-               L132 168 Z"
-            fill="url(#glassRoof)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
-
-      <path d="M131 94 Q180 82 212 88 L158 238 Q142 236 136 234 L132 168 Z" fill="url(#glassSheen)"/>
+      <!-- ========== SKIN 3: X (Full-Size SUV · Helicopter Windshield + Falcon Wing Door Seams) ========== -->
+      <g id="carSkin3" style="display:none">
+        <rect x="101" y="54" width="11" height="40" rx="4" fill="#090a0d"/>
+        <rect x="248" y="54" width="11" height="40" rx="4" fill="#090a0d"/>
+        <rect x="100" y="204" width="12" height="42" rx="4" fill="#090a0d"/>
+        <rect x="248" y="204" width="12" height="42" rx="4" fill="#090a0d"/>
+        <path d="M180 15 C218 15,241 31,250 55 C255 70,255 90,253 110 C251 136,251 172,254 200 C257 222,255 245,247 263 C238 281,216 290,180 290 C144 290,122 281,113 263 C105 245,103 222,106 200 C109 172,109 136,107 110 C105 90,105 70,110 55 C119 31,142 15,180 15 Z"
+              fill="url(#paintBody)" stroke="rgba(255,255,255,0.26)" stroke-width="1.2"/>
+        <path d="M180 18 C214 18,235 33,243 56 L237 84 Q180 72 123 84 L117 56 C125 33,146 18,180 18 Z" fill="url(#hoodHighlight)"/>
+        <path d="M154 19 Q180 16.5 206 19" fill="none" stroke="#111318" stroke-width="2" stroke-linecap="round"/>
+        <path d="M114 49 C121 36,133 29,148 26 M246 49 C239 36,227 29,212 26" fill="none" stroke="#eef6ff" stroke-width="2.3" stroke-linecap="round"/>
+        <path d="M107 102 L90 108 C86 110,87 114,92 114 L106 112 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
+        <path d="M253 102 L270 108 C274 110,273 114,268 114 L254 112 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
+        <!-- Panoramic Helicopter Windshield Extending to Overhead B-Pillar + Rear Glass -->
+        <path d="M121 86 Q180 72 239 86 L235 166 L230 244 Q180 255 130 244 L125 166 Z" fill="url(#glassRoof)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+        <path d="M125 88 Q180 75 218 82 L162 166 L125 166 Z" fill="url(#glassSheen)"/>
+        <!-- B-Pillar Crossbeam behind Panoramic Windshield -->
+        <path d="M110 166 L250 166" fill="none" stroke="#454c5c" stroke-width="3.6"/>
+        <!-- Characteristic X Falcon Wing Rear Door Roof Hinge Seams -->
+        <path d="M148 166 L148 224 L110 224 M212 166 L212 224 L250 224" fill="none" stroke="rgba(255,255,255,0.26)" stroke-width="1.25"/>
+        <rect x="153" y="173" width="16" height="44" rx="4" fill="#0b0d12" stroke="rgba(255,255,255,0.14)" stroke-width="0.8"/>
+        <rect x="191" y="173" width="16" height="44" rx="4" fill="#0b0d12" stroke="rgba(255,255,255,0.14)" stroke-width="0.8"/>
+        <path d="M123 266 Q180 274 237 266" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.1"/>
+        <path d="M122 281 Q180 288 238 281" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" opacity="0.82"/>
+      </g>
 
       <ellipse id="heroHeatAura" cx="180" cy="164" rx="42" ry="58" fill="url(#cabinWarmAura)" opacity="0"/>
-
-      <path d="M118 82 L127 92 M242 82 L233 92" stroke="rgba(255,255,255,0.16)" stroke-width="1.1"/>
-      <path d="M128 126 Q180 118 232 126" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="1.2"/>
-      <path d="M131 168 L229 168" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-      <path d="M134 202 Q180 208 226 202" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
-
-      <path d="M128 258 Q180 266 232 258" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="1"/>
-      <path id="heroTailGlow" d="M126 271 Q180 278 234 271" fill="none" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round" opacity="0.78"/>
     </svg>
   </div>
 
@@ -911,7 +959,7 @@ html, body {
 
   </div>
 
-  <footer id="homeFooter" class="home-footer">ESP32-P4-3Can · v1.0.1</footer>
+  <footer id="homeFooter" class="home-footer">π3.14</footer>
 </div>
 
 
@@ -1259,7 +1307,18 @@ html, body {
     </div>
 
     <div class="sub-content">
-      <div class="sec-label">请选择您车辆对应的硬件转向与总线架构（点选即刻保存生效）</div>
+      <div class="sec-label">首页车辆外观造型</div>
+      <div class="card-block">
+        <div class="seg-bar" id="segCarSkin">
+          <button class="seg-opt" onclick="selectSkin(0)">轿车 3</button>
+          <button class="seg-opt" onclick="selectSkin(1)">SUV Y</button>
+          <button class="seg-opt" onclick="selectSkin(2)">轿跑 S</button>
+          <button class="seg-opt" onclick="selectSkin(3)">猎鹰 X</button>
+        </div>
+        <div class="c-desc" style="margin-top:10px">切换首页顶部展示的俯视车身比例与全景天幕 / 鹰翼门造型。</div>
+      </div>
+
+      <div class="sec-label">转向与总线硬件架构（点选即刻保存生效）</div>
       <div class="list-card">
         <div id="arch0" class="arch-row" onclick="selectProfile(0)">
           <div>
@@ -1325,7 +1384,7 @@ html, body {
           <input id="passInp" class="t-input" type="password" maxlength="32" placeholder="不修改请留空 (至少 8 位)">
         </div>
 
-        <div class="ctrl-row" style="padding:14px 0;margin-top:6px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+        <div class="ctrl-row" style="padding:14px 0 4px;margin-top:6px;border-top:1px solid var(--border);border-bottom:none">
           <div>
             <div class="c-title">隐藏 Wi-Fi 热点名称 (防扫描)</div>
             <div class="c-desc">开启后他人无法搜到该热点；您只需在手机 Wi-Fi 列表底部点“其他网络”手动输入一次名称与密码，后续上车依然自动重连</div>
@@ -1333,12 +1392,7 @@ html, body {
           <button id="swWfHide" class="tswitch" onclick="toggleLocalWifiHide()"></button>
         </div>
 
-        <div class="field-row" style="margin-top:12px">
-          <label>页脚签名</label>
-          <input id="aboutInp" class="t-input" maxlength="60" placeholder="自定义首页底部签名文字">
-        </div>
-
-        <button class="t-btn primary" style="width:100%;margin-top:6px" onclick="saveWifiConfig()">保存无线设置（自动重启热点生效）</button>
+        <button class="t-btn primary" style="width:100%;margin-top:12px" onclick="saveWifiConfig()">保存无线设置（自动重启热点生效）</button>
       </div>
     </div>
   </div>
@@ -1471,17 +1525,17 @@ const MOCK_STATE = {
     {name:"PARTY", port:3, txPin:26, rxPin:27, rx:9650, tx:0, blk:0, fresh:1, age:25, off:0, ok:1}
   ],
   cfg: {
-    profile: 0, nag: 1, blinker: 1, contAp: 1, dmsOff: 1, apTier: 2, fbRst: 1, snapOk: 1,
+    profile: 0, skin: 1, nag: 1, blinker: 1, contAp: 1, dmsOff: 1, apTier: 2, fbRst: 1, snapOk: 1,
     fsdViz: 0, vizPause: 1, sum85: 1,
     wHeat: -1, sHeat: [-1,-1,-1,-1,-1], htUnlock: 1, bPre: 0, bTgt: 35,
     pedal: -1, apChill: 1, brkMode: 1,
     txPins: [20,22,26], rxPins: [21,23,27],
-    wfHide: 0, ssid: "ESP32-P4-3CAN", about: "ESP32-P4-3Can 开源三路网关 · MIT"
+    wfHide: 0, ssid: "ESP32-P4-3CAN"
   },
   net: {mode: "WIFI", ip: "192.168.4.1", clients: 1}
 };
 
-['ssidInp','passInp','aboutInp'].forEach(id => {
+['ssidInp','passInp'].forEach(id => {
   const el = document.getElementById(id);
   if (el) el.addEventListener('input', () => { wifiFormDirty = true; });
 });
@@ -1632,6 +1686,18 @@ function askServiceMode() {
   });
 }
 
+async function selectSkin(sk) {
+  const names = ['轿车 3 外观', 'SUV Y 外观', '旗舰轿跑 S 外观', '旗舰 SUV X 外观'];
+  if (IS_LOCAL_PREVIEW) { MOCK_STATE.cfg.skin = sk; render(MOCK_STATE); showToast('已切换：' + names[sk]); return; }
+  await fetch('/api/sys', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: new URLSearchParams({skin: sk}).toString()
+  });
+  showToast('已切换：' + names[sk]);
+  fetchState();
+}
+
 async function selectProfile(p) {
   const names = ['经典双拨杆架构','无拨杆方向盘按键架构','单左转向拨杆架构','六座交叉拓扑架构'];
   if (IS_LOCAL_PREVIEW) { MOCK_STATE.cfg.profile = p; render(MOCK_STATE); showToast('已切换：' + names[p]); return; }
@@ -1653,7 +1719,6 @@ function toggleLocalWifiHide() {
 function saveWifiConfig() {
   const ssid = document.getElementById('ssidInp').value.trim();
   const pass = document.getElementById('passInp').value;
-  const about = document.getElementById('aboutInp').value.trim();
 
   if (!ssid) { showToast('热点名称不能为空'); return; }
   if (pass.length > 0 && pass.length < 8) { showToast('Wi-Fi 密码至少需要 8 位字符'); return; }
@@ -1662,7 +1727,6 @@ function saveWifiConfig() {
     if (IS_LOCAL_PREVIEW) {
       MOCK_STATE.cfg.ssid = ssid;
       MOCK_STATE.cfg.wfHide = pendingWfHide;
-      MOCK_STATE.cfg.about = about || MOCK_STATE.cfg.about;
       wifiFormDirty = false;
       render(MOCK_STATE);
       showToast('无线设置已保存');
@@ -1672,7 +1736,7 @@ function saveWifiConfig() {
       const r = await fetch('/api/sys', {
         method: 'POST',
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: new URLSearchParams({ssid, pass, wfHide: pendingWfHide, about}).toString()
+        body: new URLSearchParams({ssid, pass, wfHide: pendingWfHide}).toString()
       });
       const d = await r.json();
       wifiFormDirty = false;
@@ -1791,7 +1855,13 @@ function render(d) {
   const c = d.cfg;
 
   const archTitles = ['经典双拨杆架构', '无拨杆按键架构', '单左拨杆架构', '六座交叉拓扑架构'];
-  document.getElementById('homeModelName').textContent = archTitles[c.profile] || '智能三路网关';
+  const skinNames  = ['3', 'Y', 'S', 'X'];
+  const sk = (c.skin !== undefined) ? c.skin : 1;
+  document.getElementById('homeModelName').textContent = 'Type ' + (skinNames[sk] || 'Y');
+  for (let i = 0; i < 4; i++) {
+    const g = document.getElementById('carSkin' + i);
+    if (g) g.style.display = (i === sk) ? 'inline' : 'none';
+  }
 
   const hg = document.getElementById('homeGear');
   hg.textContent = d.gear;
@@ -1857,7 +1927,8 @@ function render(d) {
   document.getElementById('subSummon').textContent =
     (c.sum85 ? '±85m 远距召唤已解锁' : '召唤距离原厂') + ' · ' + (d.gear === 'P' ? 'P 挡可进服务模式' : '行驶中锁定服务模式');
 
-  document.getElementById('subModel').textContent = '当前：' + (archTitles[c.profile] || archTitles[0]);
+  document.getElementById('subModel').textContent =
+    '外观 ' + (skinNames[sk] || 'Y') + ' · ' + (archTitles[c.profile] || archTitles[0]);
 
   if (d.net.mode === 'ETH') {
     document.getElementById('subWifi').textContent = '有线以太网 ETH 已激活 · ' + d.net.ip;
@@ -1873,7 +1944,7 @@ function render(d) {
     (liveBuses > 0 ? (liveBuses + '/3 路总线实时在线') : '三路休眠静默保护中') +
     ' · 引脚 ' + c.txPins[0] + '/' + c.rxPins[0] + ', ' + c.txPins[1] + '/' + c.rxPins[1] + ', ' + c.txPins[2] + '/' + c.rxPins[2];
 
-  document.getElementById('homeFooter').textContent = c.about || ('ESP32-P4-3Can · v' + d.ver);
+  document.getElementById('homeFooter').textContent = 'π3.14';
 
   // Secondary View: Driving & Lane Assist
   const tierDescs = [
@@ -1973,7 +2044,10 @@ function render(d) {
   svcTag.textContent = (d.gear === 'P') ? 'P 挡就绪' : '需挂 P 挡';
   svcTag.className = 'bus-tag' + (d.gear === 'P' ? ' live' : '');
 
-  // Promoted View 1: Model Selection
+  // Promoted View 1: Model Selection (Skin + Hardware Architecture)
+  document.querySelectorAll('#segCarSkin .seg-opt').forEach((b, idx) => {
+    b.className = 'seg-opt' + (sk === idx ? ' active-blue' : '');
+  });
   for (let i = 0; i < 4; i++) {
     const row = document.getElementById('arch' + i);
     if (row) row.classList.toggle('sel', c.profile === i);
@@ -1987,7 +2061,6 @@ function render(d) {
 
   if (!wifiFormDirty) {
     document.getElementById('ssidInp').value = c.ssid || '';
-    document.getElementById('aboutInp').value = c.about || '';
     pendingWfHide = c.wfHide ? 1 : 0;
     setSw('swWfHide', pendingWfHide);
   }
