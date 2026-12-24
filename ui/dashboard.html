@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>ESP32-P4-3Can</title>
+<title>ESP32-P4-3Can 智控网关</title>
 <style>
 :root {
   --bg-top: #23262d;
@@ -19,13 +19,9 @@
   --txt-3: #5b606b;
   --blue: #3e6ae1;
   --blue-glow: rgba(62, 106, 225, 0.38);
-  --heat-1: #f59e0b;
-  --heat-2: #f97316;
-  --heat-3: #ef4444;
   --green: #22c55e;
   --danger: #ef4444;
   --radius-lg: 18px;
-  --radius-md: 13px;
 }
 
 * {
@@ -52,11 +48,11 @@ html, body {
   margin: 0 auto;
   min-height: 100vh;
   position: relative;
-  background: radial-gradient(125% 46% at 50% 11%, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+  background: radial-gradient(125% 44% at 50% 10%, var(--bg-top) 0%, var(--bg-mid) 50%, var(--bg-bot) 100%);
   padding-bottom: calc(28px + env(safe-area-inset-bottom));
 }
 
-/* ===== Home Header (Tesla App Style) ===== */
+/* ===== Home Header ===== */
 .home-header {
   padding: calc(16px + env(safe-area-inset-top)) 22px 6px;
   display: flex;
@@ -64,10 +60,10 @@ html, body {
   justify-content: space-between;
 }
 .veh-title {
-  font-size: 25px;
+  font-size: 23px;
   font-weight: 700;
   letter-spacing: -0.3px;
-  line-height: 1.15;
+  line-height: 1.18;
   margin: 0;
 }
 .status-line {
@@ -121,14 +117,14 @@ html, body {
 /* ===== Studio Hero Vehicle Stage ===== */
 .hero-stage {
   position: relative;
-  padding: 4px 16px 6px;
+  padding: 2px 16px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 .hero-svg {
   width: 100%;
-  max-width: 340px;
+  max-width: 332px;
   height: auto;
   display: block;
   filter: drop-shadow(0 18px 28px rgba(0,0,0,0.62));
@@ -141,12 +137,12 @@ html, body {
   animation: apStream 0.9s linear infinite;
 }
 
-/* ===== Quick Control Dock (4 borderless circular/minimal icons like Tesla App) ===== */
+/* ===== Quick Control Dock (4 Circular Quick Buttons) ===== */
 .quick-dock {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
-  padding: 6px 20px 18px;
+  padding: 4px 20px 16px;
 }
 .q-btn {
   background: none;
@@ -202,15 +198,22 @@ html, body {
 .q-btn.on-blue .q-lbl,
 .q-btn.on-heat .q-lbl { color: var(--txt-1); font-weight: 600; }
 
-/* ===== Main Menu List (Tesla App Category Rows) ===== */
+/* ===== First-Level Menu List ===== */
 .menu-list {
   padding: 0 16px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 14px;
+}
+.menu-group-hd {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--txt-3);
+  margin: 0 6px -6px;
+  letter-spacing: 0.4px;
 }
 .menu-group {
-  background: rgba(24, 26, 31, 0.78);
+  background: rgba(24, 26, 31, 0.82);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -218,7 +221,7 @@ html, body {
 .menu-row {
   display: flex;
   align-items: center;
-  padding: 16px 18px;
+  padding: 15px 18px;
   gap: 15px;
   cursor: pointer;
   transition: background .15s;
@@ -236,8 +239,8 @@ html, body {
   justify-content: center;
 }
 .m-ico svg {
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
   stroke: currentColor;
   fill: none;
   stroke-width: 1.75;
@@ -249,7 +252,7 @@ html, body {
 .m-sub {
   font-size: 12px;
   color: var(--txt-2);
-  margin-top: 3px;
+  margin-top: 2.5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -323,7 +326,7 @@ html, body {
 .sub-title { font-size: 15.5px; font-weight: 600; position: absolute; left: 50%; transform: translateX(-50%); }
 .sub-content { padding: 16px; }
 
-/* ===== Reusable Tesla Controls inside Secondary Views ===== */
+/* ===== Controls inside Secondary Views ===== */
 .sec-label {
   font-size: 12px;
   font-weight: 600;
@@ -357,9 +360,45 @@ html, body {
 }
 .ctrl-row:last-child { border-bottom: none; }
 .c-title { font-size: 14.5px; font-weight: 600; color: var(--txt-1); }
-.c-desc { font-size: 12px; color: var(--txt-2); margin-top: 3px; line-height: 1.38; }
+.c-desc { font-size: 12px; color: var(--txt-2); margin-top: 3px; line-height: 1.4; }
 
-/* Segmented Pill Selector (Tesla Style) */
+/* Radio / Architecture Selection Rows */
+.arch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background .15s;
+}
+.arch-row:last-child { border-bottom: none; }
+.arch-row:active { background: var(--surface-hover); }
+.radio-ring {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  border: 2px solid var(--txt-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: .18s;
+}
+.arch-row.sel .radio-ring {
+  border-color: var(--blue);
+  background: var(--blue);
+}
+.arch-row.sel .radio-ring::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* Segmented Pill Selector */
 .seg-bar {
   display: flex;
   background: #111317;
@@ -391,7 +430,7 @@ html, body {
   box-shadow: 0 2px 10px var(--blue-glow);
 }
 
-/* iOS / Tesla Toggle Switch */
+/* Toggle Switch */
 .tswitch {
   position: relative;
   width: 46px;
@@ -419,7 +458,7 @@ html, body {
 .tswitch.on { background: var(--blue); }
 .tswitch.on::after { transform: translateX(19px); }
 
-/* ===== Secondary View: Cabin Climate Cutaway SVG ===== */
+/* Cabin Climate Cutaway */
 .cabin-stage {
   position: relative;
   display: flex;
@@ -465,7 +504,6 @@ html, body {
 .t-btn.warm { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.45); color: #ff7b5a; }
 .t-btn.danger { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.35); color: #f87171; }
 
-/* Range slider */
 .t-range {
   -webkit-appearance: none;
   appearance: none;
@@ -486,7 +524,6 @@ html, body {
   cursor: pointer;
 }
 
-/* CAN Bus Cards & Inputs */
 .bus-card {
   display: flex;
   align-items: center;
@@ -568,7 +605,6 @@ html, body {
   transition: width .15s;
 }
 
-/* Toast & Custom Modal */
 .toast {
   position: fixed;
   bottom: calc(26px + env(safe-area-inset-bottom));
@@ -607,7 +643,7 @@ html, body {
 .modal-mask.open { display: flex; }
 .modal-box {
   width: 100%;
-  max-width: 320px;
+  max-width: 324px;
   background: #1b1d23;
   border: 1px solid var(--border-strong);
   border-radius: 20px;
@@ -615,18 +651,18 @@ html, body {
   text-align: center;
 }
 .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
-.modal-desc { font-size: 13px; color: var(--txt-2); line-height: 1.45; margin-bottom: 18px; }
+.modal-desc { font-size: 13px; color: var(--txt-2); line-height: 1.48; margin-bottom: 18px; }
 .modal-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 </style>
 </head>
 <body>
 
-<!-- ==================== HOME SCREEN (TESLA APP LAYOUT) ==================== -->
+<!-- ==================== HOME SCREEN ==================== -->
 <div class="app-shell">
 
   <header class="home-header">
     <div>
-      <h1 id="homeModelName" class="veh-title">Model Y</h1>
+      <h1 id="homeModelName" class="veh-title">智能三路网关</h1>
       <div class="status-line">
         <span id="homeGear" class="gear-tag">P</span>
         <span id="homeDriveTxt">驻车已就绪</span>
@@ -634,7 +670,7 @@ html, body {
         <span id="homeBattTxt">电池 --°C</span>
       </div>
     </div>
-    <div class="bus-pills" onclick="openView('sys')" title="查看三路 CAN 总线状态">
+    <div class="bus-pills" onclick="openView('bus')" title="查看三路 CAN 总线状态">
       <i id="hDot0" class="bus-dot"></i>
       <i id="hDot1" class="bus-dot"></i>
       <i id="hDot2" class="bus-dot"></i>
@@ -681,7 +717,6 @@ html, body {
         </radialGradient>
       </defs>
 
-      <!-- Studio Floor Contact Shadow & Autopilot Dual Beams -->
       <ellipse cx="180" cy="156" rx="112" ry="138" fill="url(#floorGlow)"/>
       <ellipse cx="180" cy="156" rx="72" ry="124" fill="rgba(0,0,0,0.48)"/>
 
@@ -692,16 +727,13 @@ html, body {
         <path class="ap-beam" d="M256 284 C252 196, 247 108, 238 18" fill="none" stroke="#4e7cf6" stroke-width="2" stroke-linecap="round"/>
       </g>
 
-      <!-- Summon Perimeter Ring -->
       <circle id="heroSummonRing" cx="180" cy="154" r="130" fill="none" stroke="#4e7cf6" stroke-width="1.2" stroke-dasharray="5 6" opacity="0"/>
 
-      <!-- Dark Turbine Wheels tucked into Fenders -->
       <rect x="108" y="58" width="10" height="38" rx="4" fill="#090a0d"/>
       <rect x="242" y="58" width="10" height="38" rx="4" fill="#090a0d"/>
       <rect x="106" y="200" width="11" height="40" rx="4" fill="#090a0d"/>
       <rect x="243" y="200" width="11" height="40" rx="4" fill="#090a0d"/>
 
-      <!-- Sculpted Body with Flared Fenders, Pinched Door Waist & Muscular Rear Haunches -->
       <path d="M180 20
                C212 20, 234 34, 243 56
                C248 68, 249 86, 247 104
@@ -715,48 +747,39 @@ html, body {
                C126 34, 148 20, 180 20 Z"
             fill="url(#paintBody)" stroke="rgba(255,255,255,0.25)" stroke-width="1.15"/>
 
-      <!-- Soft Studio Overhead Hood Reflection -->
       <path d="M180 23 C208 23, 228 36, 236 58 L230 88 Q180 77 130 88 L124 58 C132 36, 152 23, 180 23 Z"
             fill="url(#hoodHighlight)"/>
 
-      <!-- Aerodynamic Side Mirrors -->
       <path d="M114 102 L97 108 C93 110, 94 114, 99 114 L113 112 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
       <path d="M246 102 L263 108 C267 110, 266 114, 261 114 L247 112 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
 
-      <!-- Sculpted Hood & Fender Character Creases -->
       <path d="M130 85 C133 60, 142 39, 155 27" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
       <path d="M230 85 C227 60, 218 39, 205 27" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
 
-      <!-- Sleek Matrix LED Headlight Signatures -->
       <path d="M120 53 C126 40, 136 33, 149 29" fill="none" stroke="#eef6ff" stroke-width="2.2" stroke-linecap="round" opacity="0.92"/>
       <path d="M240 53 C234 40, 224 33, 211 29" fill="none" stroke="#eef6ff" stroke-width="2.2" stroke-linecap="round" opacity="0.92"/>
 
-      <!-- Flush Panoramic Tinted Glass Canopy -->
       <path d="M127 92 Q180 78 233 92
                L228 168 L224 236
                Q180 247 136 236
                L132 168 Z"
             fill="url(#glassRoof)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
 
-      <!-- Diagonal Specular Sky Sheen on Glass Roof -->
       <path d="M131 94 Q180 82 212 88 L158 238 Q142 236 136 234 L132 168 Z" fill="url(#glassSheen)"/>
 
-      <!-- Subtle Warm Cabin Glow when Seat/Wheel Heating is Active -->
       <ellipse id="heroHeatAura" cx="180" cy="164" rx="42" ry="58" fill="url(#cabinWarmAura)" opacity="0"/>
 
-      <!-- A / B / C Pillars & Roof Crossbows -->
       <path d="M118 82 L127 92 M242 82 L233 92" stroke="rgba(255,255,255,0.16)" stroke-width="1.1"/>
       <path d="M128 126 Q180 118 232 126" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="1.2"/>
       <path d="M131 168 L229 168" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
       <path d="M134 202 Q180 208 226 202" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
 
-      <!-- Kammback Rear Spoiler Lip & Crimson Tail Light Halo -->
       <path d="M128 258 Q180 266 232 258" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="1"/>
       <path id="heroTailGlow" d="M126 271 Q180 278 234 271" fill="none" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round" opacity="0.78"/>
     </svg>
   </div>
 
-  <!-- 4 Tesla-Style Quick Controls -->
+  <!-- 4 Quick Action Buttons -->
   <div class="quick-dock">
     <button id="qNag" class="q-btn" onclick="toggleBool('nag', '免接管')">
       <div class="q-icon">
@@ -787,17 +810,19 @@ html, body {
     </button>
   </div>
 
-  <!-- Clean Tesla App Category Drill-Down Rows -->
+  <!-- ==================== FIRST-LEVEL MENU ==================== -->
   <div class="menu-list">
-    <div class="menu-group">
 
+    <!-- Group 1: Vehicle & Driving Features -->
+    <div class="menu-group-hd">车辆控制与辅助</div>
+    <div class="menu-group">
       <div class="menu-row" onclick="openView('ap')">
         <div class="m-ico">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M4.2 10.5h5.5M14.3 10.5h5.5M12 14.5v6.2"/></svg>
         </div>
         <div class="m-body">
-          <div class="m-title">Autopilot 自动辅助驾驶</div>
-          <div class="m-sub" id="subAp">免接管 · 自动变道 · EAP / FSD 无重启增强</div>
+          <div class="m-title">行车与变道辅助</div>
+          <div class="m-sub" id="subAp">免接管 · 自动变道 · 0x331 等级覆盖</div>
         </div>
         <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
       </div>
@@ -808,7 +833,7 @@ html, body {
         </div>
         <div class="m-body">
           <div class="m-title">温度与座椅加热</div>
-          <div class="m-sub" id="subClimate">方向盘与全车五座独立加热控制</div>
+          <div class="m-sub" id="subClimate">点入车辆内饰图控制方向盘与五座加热</div>
         </div>
         <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
       </div>
@@ -819,7 +844,7 @@ html, body {
         </div>
         <div class="m-body">
           <div class="m-title">动力、制动与电池预热</div>
-          <div class="m-sub" id="subDrive">踏板模式 · AP 舒适跟车 · 第三方快充预热</div>
+          <div class="m-sub" id="subDrive">踏板模式 · 舒适跟车 · 第三方快充预热</div>
         </div>
         <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
       </div>
@@ -829,31 +854,157 @@ html, body {
           <svg viewBox="0 0 24 24"><path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/><path d="M7.5 7.5a6.4 6.4 0 0 1 9 0M4.5 4.5a10.6 10.6 0 0 1 15 0"/><path d="M7.5 16.5a6.4 6.4 0 0 0 9 0"/></svg>
         </div>
         <div class="m-body">
-          <div class="m-title">召唤与售后服务</div>
-          <div class="m-sub" id="subSummon">±85m 远距召唤解锁 · P 挡进入服务模式</div>
+          <div class="m-title">召唤距离与服务模式</div>
+          <div class="m-sub" id="subSummon">±85m 远距召唤解锁 · P 挡服务模式</div>
+        </div>
+        <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+      </div>
+    </div>
+
+    <!-- Group 2: Promoted First-Level Settings (车型选择 / 无线设置 / 固件升级 / 总线状态) -->
+    <div class="menu-group-hd">系统配置与固件升级</div>
+    <div class="menu-group">
+      <div class="menu-row" onclick="openView('model')">
+        <div class="m-ico">
+          <svg viewBox="0 0 24 24"><path d="M5 17h14v-4l-2-5H7l-2 5v4z"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/></svg>
+        </div>
+        <div class="m-body">
+          <div class="m-title">车型选择</div>
+          <div class="m-sub" id="subModel">经典双拨杆架构</div>
         </div>
         <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
       </div>
 
-      <div class="menu-row" onclick="openView('sys')">
+      <div class="menu-row" onclick="openView('wifi')">
+        <div class="m-ico">
+          <svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+        </div>
+        <div class="m-body">
+          <div class="m-title">无线设置</div>
+          <div class="m-sub" id="subWifi">ESP32-P4-3CAN · 192.168.4.1</div>
+        </div>
+        <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+      </div>
+
+      <div class="menu-row" onclick="openView('ota')">
+        <div class="m-ico">
+          <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        </div>
+        <div class="m-body">
+          <div class="m-title">固件升级 (OTA)</div>
+          <div class="m-sub" id="subOta">当前版本 v1.0.1 · 选择 .bin 无线更新</div>
+        </div>
+        <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+      </div>
+
+      <div class="menu-row" onclick="openView('bus')">
         <div class="m-ico">
           <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
         </div>
         <div class="m-body">
-          <div class="m-title">网关硬件与软件升级</div>
-          <div class="m-sub" id="subSys">三路 CAN 状态 · 车型拓扑 · 无线 OTA</div>
+          <div class="m-title">三路总线与硬件引脚</div>
+          <div class="m-sub" id="subBus">三路 CAN 实时状态与 GPIO 配置</div>
         </div>
         <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
       </div>
-
     </div>
+
   </div>
 
-  <footer id="homeFooter" class="home-footer">ESP32-P4-3Can · v1.0.0</footer>
+  <footer id="homeFooter" class="home-footer">ESP32-P4-3Can · v1.0.1</footer>
 </div>
 
 
-<!-- ==================== SECONDARY VIEW 1: 温度与座椅加热 (TESLA CABIN VIEW) ==================== -->
+<!-- ==================== SECONDARY VIEW: 行车与变道辅助 ==================== -->
+<section id="view-ap" class="subview">
+  <div class="sub-inner">
+    <div class="sub-nav">
+      <button class="back-btn" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
+      <span class="sub-title">行车与变道辅助</span>
+      <span></span>
+    </div>
+
+    <div class="sub-content">
+      <div class="sec-label">辅助等级覆盖 (0x331 + 0x3FD)</div>
+      <div class="card-block">
+        <div class="seg-bar" id="segApTier">
+          <button class="seg-opt" onclick="setApTier(0)">原厂</button>
+          <button class="seg-opt" onclick="setApTier(1)">红绿灯识别</button>
+          <button class="seg-opt" onclick="setApTier(2)">2+2 导航级</button>
+          <button class="seg-opt" onclick="setApTier(3)">3+3 全阶</button>
+        </div>
+        <div class="c-desc" style="margin-top:10px" id="apTierDesc">
+          保持原车配置，不主动发送 0x331 覆盖报文。
+        </div>
+
+        <div class="ctrl-row" style="padding:14px 0 0;margin-top:12px;border-top:1px solid var(--border);border-bottom:none">
+          <div>
+            <div class="c-title">断电前报文镜像快速恢复</div>
+            <div class="c-desc" id="snapStatusDesc">休眠前保存原车 0x331/0x3FD 基准帧，下次通电首帧毫秒级恢复覆盖以降低冷启动车机重启概率</div>
+          </div>
+          <button id="swFbRst" class="tswitch" onclick="toggleBool('fbRst', '断电前镜像快速恢复')"></button>
+        </div>
+      </div>
+
+      <div class="sec-label">巡航握盘与自动变道</div>
+      <div class="list-card">
+        <div class="ctrl-row">
+          <div>
+            <div class="c-title">免接管 (柔和扭矩脉冲)</div>
+            <div class="c-desc">仅在辅助转向激活且车速 &gt; 0 时维持柔和握盘反馈，手扶施力立即退让</div>
+          </div>
+          <button id="swNag" class="tswitch" onclick="toggleBool('nag', '免接管')"></button>
+        </div>
+
+        <div class="ctrl-row">
+          <div>
+            <div class="c-title">高速导航自动超车转向灯</div>
+            <div class="c-desc">系统规划变道并等待转向灯确认时，自动补发转向灯完成超车</div>
+          </div>
+          <button id="swBlinker" class="tswitch" onclick="toggleBool('blinker', '自动超车转向灯')"></button>
+        </div>
+
+        <div class="ctrl-row">
+          <div>
+            <div class="c-title">手动打灯变道后自动重挂辅助转向</div>
+            <div class="c-desc">人工打灯变道退出辅助转向后，待回正稳定自动恢复接管</div>
+          </div>
+          <button id="swContAp" class="tswitch" onclick="toggleBool('contAp', '变道自动恢复')"></button>
+        </div>
+      </div>
+
+      <div class="sec-label">座舱视线监控与道路渲染</div>
+      <div class="list-card">
+        <div class="ctrl-row">
+          <div>
+            <div class="c-title">屏蔽车内摄像头注意力监控</div>
+            <div class="c-desc">通过 0x3FD 抑制行驶中车内 DMS 摄像头视线跟踪告警</div>
+          </div>
+          <button id="swDms" class="tswitch" onclick="toggleBool('dmsOff', '屏蔽车内摄像头监控')"></button>
+        </div>
+
+        <div class="ctrl-row">
+          <div>
+            <div class="c-title">开启扩展道路感知渲染</div>
+            <div class="c-desc">激活车机更丰富的周边道路元素可视化渲染</div>
+          </div>
+          <button id="swFsdViz" class="tswitch" onclick="toggleBool('fsdViz', '扩展道路渲染')"></button>
+        </div>
+
+        <div class="ctrl-row">
+          <div>
+            <div class="c-title">辅助转向激活期间自动避让渲染</div>
+            <div class="c-desc">行驶接管中暂停扩展渲染标志位，避免部分车机版本冲突</div>
+          </div>
+          <button id="swVizPause" class="tswitch" onclick="toggleBool('vizPause', '激活期间自动避让')"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ==================== SECONDARY VIEW: 温度与座椅加热 (CABIN CUTAWAY) ==================== -->
 <section id="view-climate" class="subview">
   <div class="sub-inner">
     <div class="sub-nav">
@@ -863,7 +1014,6 @@ html, body {
     </div>
 
     <div class="sub-content">
-      <!-- Realistic Tesla App Top-Down Interior Cutaway SVG -->
       <div class="cabin-stage">
         <svg class="cabin-svg" viewBox="0 0 340 470" xmlns="http://www.w3.org/2000/svg">
           <defs>
@@ -889,7 +1039,6 @@ html, body {
             </linearGradient>
           </defs>
 
-          <!-- Outer Body Shell Frame & Cabin Cutaway Sills -->
           <path d="M170 12
                    C238 12, 278 42, 288 96
                    C293 124, 291 182, 294 246
@@ -898,18 +1047,13 @@ html, body {
                    L46 246 C49 182, 47 124, 52 96
                    C62 42, 102 12, 170 12 Z"
                 fill="#181b22" stroke="rgba(255,255,255,0.18)" stroke-width="1.8"/>
-          <!-- Inner Carpeted Cabin Tub -->
           <path d="M62 82 Q170 54 278 82 L281 408 C281 432, 260 444, 170 444 C80 444, 59 432, 59 408 Z"
                 fill="#111318" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
 
-          <!-- Door Trim Armrests & B-Pillar Accents -->
           <path d="M59 140 L53 140 L53 260 L59 260 M281 140 L287 140 L287 260 L281 260" stroke="rgba(255,255,255,0.11)" stroke-width="2"/>
-
-          <!-- Windshield Curve & Sculpted Wood/Alcantara Dash Trim -->
           <path d="M62 80 Q170 52 278 80 L272 110 Q170 98 68 110 Z" fill="#1d212a" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
           <path d="M72 104 Q170 93 268 104" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
 
-          <!-- Center Touchscreen & Full-Length Center Console (Wireless Pad + Cupholders + Armrest) -->
           <rect x="145" y="96" width="50" height="14" rx="3.5" fill="#282d3a" stroke="rgba(255,255,255,0.24)" stroke-width="1"/>
           <rect x="152" y="114" width="36" height="156" rx="11" fill="#181a21" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
           <rect x="156" y="119" width="28" height="26" rx="5" fill="#13151b" stroke="rgba(255,255,255,0.05)" stroke-width="0.8"/>
@@ -918,7 +1062,7 @@ html, body {
           <circle cx="177" cy="160" r="5" fill="#12141a" stroke="rgba(255,255,255,0.07)" stroke-width="0.8"/>
           <rect x="154" y="176" width="32" height="90" rx="9" fill="#20232c" stroke="rgba(255,255,255,0.09)" stroke-width="0.9"/>
 
-          <!-- ===== 1. STEERING WHEEL (Tap to cycle: 原厂 -> 自动 -> 1档 -> 2档 -> 关) ===== -->
+          <!-- Steering Wheel -->
           <g class="seat-tap" onclick="cycleWheelHeat()">
             <circle id="cGlowWheel" cx="108" cy="134" r="36" fill="url(#heatGlow3)" opacity="0"/>
             <circle id="cRingWheel" cx="108" cy="134" r="24" fill="none" stroke="#454b59" stroke-width="5.2"/>
@@ -928,21 +1072,18 @@ html, body {
             <text id="cTxtWheel" x="108" y="104.5" text-anchor="middle" font-size="10.5" font-weight="600" fill="#c7cbd4">原厂</text>
           </g>
 
-          <!-- ===== 2. FRONT LEFT SEAT (Driver - s0) ===== -->
+          <!-- Front Left Seat -->
           <g class="seat-tap" onclick="cycleSeat(0)">
             <ellipse id="cGlowS0" cx="106" cy="222" rx="52" ry="56" fill="url(#heatGlow3)" opacity="0"/>
-            <!-- Headrest -->
             <rect x="85" y="169" width="42" height="16" rx="7" fill="url(#leatherSeat)" stroke="rgba(255,255,255,0.14)" stroke-width="1.1"/>
-            <!-- Sculpted Bucket Cushion & Bolsters -->
             <path id="cPathS0" d="M74 190 C74 184, 138 184, 138 190 L141 250 C141 262, 128 268, 106 268 C84 268, 71 262, 71 250 Z"
                   fill="url(#leatherSeat)" stroke="rgba(255,255,255,0.14)" stroke-width="1.2"/>
             <path d="M82 192 L80 252 M130 192 L132 252 M81 242 Q106 247 131 242" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
-            <!-- Bacon Heat Waves Container -->
             <g id="cWaveS0" transform="translate(106, 215)"></g>
             <text id="cTxtS0" x="106" y="256" text-anchor="middle" font-size="11" font-weight="600" fill="#8e939e">主驾 · 原厂</text>
           </g>
 
-          <!-- ===== 3. FRONT RIGHT SEAT (Passenger - s1) ===== -->
+          <!-- Front Right Seat -->
           <g class="seat-tap" onclick="cycleSeat(1)">
             <ellipse id="cGlowS1" cx="234" cy="222" rx="52" ry="56" fill="url(#heatGlow3)" opacity="0"/>
             <rect x="213" y="169" width="42" height="16" rx="7" fill="url(#leatherSeat)" stroke="rgba(255,255,255,0.14)" stroke-width="1.1"/>
@@ -953,7 +1094,7 @@ html, body {
             <text id="cTxtS1" x="234" y="256" text-anchor="middle" font-size="11" font-weight="600" fill="#8e939e">副驾 · 原厂</text>
           </g>
 
-          <!-- ===== 4. REAR LEFT SEAT (s2) ===== -->
+          <!-- Rear Left Seat -->
           <g class="seat-tap" onclick="cycleSeat(2)">
             <ellipse id="cGlowS2" cx="98" cy="364" rx="46" ry="52" fill="url(#heatGlow3)" opacity="0"/>
             <path id="cPathS2" d="M64 322 C64 315, 132 315, 132 322 L132 402 C132 410, 118 415, 98 415 C76 415, 64 408, 64 398 Z"
@@ -963,7 +1104,7 @@ html, body {
             <text id="cTxtS2" x="98" y="385" text-anchor="middle" font-size="10.5" font-weight="600" fill="#8e939e">后左 · 原厂</text>
           </g>
 
-          <!-- ===== 5. REAR CENTER SEAT (s3) ===== -->
+          <!-- Rear Center Seat -->
           <g class="seat-tap" onclick="cycleSeat(3)">
             <ellipse id="cGlowS3" cx="170" cy="364" rx="38" ry="50" fill="url(#heatGlow3)" opacity="0"/>
             <rect id="cPathS3" x="136" y="317" width="68" height="96" rx="10"
@@ -973,7 +1114,7 @@ html, body {
             <text id="cTxtS3" x="170" y="385" text-anchor="middle" font-size="10.5" font-weight="600" fill="#8e939e">后中 · 原厂</text>
           </g>
 
-          <!-- ===== 6. REAR RIGHT SEAT (s4) ===== -->
+          <!-- Rear Right Seat -->
           <g class="seat-tap" onclick="cycleSeat(4)">
             <ellipse id="cGlowS4" cx="242" cy="364" rx="46" ry="52" fill="url(#heatGlow3)" opacity="0"/>
             <path id="cPathS4" d="M208 322 C208 315, 276 315, 276 322 L276 398 C276 408, 264 415, 242 415 C222 415, 208 410, 208 402 Z"
@@ -985,7 +1126,6 @@ html, body {
         </svg>
       </div>
 
-      <!-- Tesla Climate Bottom Sheet Controls -->
       <div class="climate-dock">
         <div class="climate-actions">
           <button class="t-btn warm" onclick="apiSet({preset:'max_heat'}, '已开启全车最高温')">全车最高温</button>
@@ -994,7 +1134,7 @@ html, body {
         <div class="ctrl-row" style="padding:14px 2px 2px;border:none">
           <div>
             <div class="c-title">寒冷套件配置位解锁</div>
-            <div class="c-desc">未付费购买方向盘/后排加热的老款车型必开</div>
+            <div class="c-desc">未付费开通方向盘或后排加热的老款车型需保持开启</div>
           </div>
           <button id="swHtUnlock" class="tswitch" onclick="toggleBool('htUnlock', '寒冷套件解锁')"></button>
         </div>
@@ -1004,88 +1144,7 @@ html, body {
 </section>
 
 
-<!-- ==================== SECONDARY VIEW 2: AUTOPILOT 自动辅助驾驶 ==================== -->
-<section id="view-ap" class="subview">
-  <div class="sub-inner">
-    <div class="sub-nav">
-      <button class="back-btn" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
-      <span class="sub-title">Autopilot 自动辅助驾驶</span>
-      <span></span>
-    </div>
-
-    <div class="sub-content">
-      <div class="sec-label">智驾等级无重启增强 (0x331 + 0x3FD)</div>
-      <div class="card-block">
-        <div class="seg-bar" id="segApTier">
-          <button class="seg-opt" onclick="setApTier(0)">原厂</button>
-          <button class="seg-opt" onclick="setApTier(1)">TLSSC</button>
-          <button class="seg-opt" onclick="setApTier(2)">EAP 2+2</button>
-          <button class="seg-opt" onclick="setApTier(3)">FSD 3+3</button>
-        </div>
-        <div class="c-desc" style="margin-top:10px" id="apTierDesc">
-          保持原车智驾配置，不干预 0x331 报文。
-        </div>
-      </div>
-
-      <div class="sec-label">行驶辅助与自动变道</div>
-      <div class="list-card">
-        <div class="ctrl-row">
-          <div>
-            <div class="c-title">免接管 (Nag Killer)</div>
-            <div class="c-desc">仅在 AP 激活且车速 &gt; 0 时维持柔和握盘反馈，手扶施力立即退让</div>
-          </div>
-          <button id="swNag" class="tswitch" onclick="toggleBool('nag', '免接管')"></button>
-        </div>
-
-        <div class="ctrl-row">
-          <div>
-            <div class="c-title">NOA 高速自动超车转向灯</div>
-            <div class="c-desc">导航辅助驾驶发出变道确认提示时，自动补发转向灯完成超车</div>
-          </div>
-          <button id="swBlinker" class="tswitch" onclick="toggleBool('blinker', '自动超车转向灯')"></button>
-        </div>
-
-        <div class="ctrl-row">
-          <div>
-            <div class="c-title">手动打灯变道后自动恢复 AP</div>
-            <div class="c-desc">人工打灯变道退出 AP 后，待方向回正稳定自动重新挂入 AP</div>
-          </div>
-          <button id="swContAp" class="tswitch" onclick="toggleBool('contAp', '变道自动恢复 AP')"></button>
-        </div>
-      </div>
-
-      <div class="sec-label">座舱监控与渲染</div>
-      <div class="list-card">
-        <div class="ctrl-row">
-          <div>
-            <div class="c-title">屏蔽车内摄像头注意力监控</div>
-            <div class="c-desc">通过 0x3FD 抑制行驶中车内 DMS 摄像头视线跟踪告警</div>
-          </div>
-          <button id="swDms" class="tswitch" onclick="toggleBool('dmsOff', '屏蔽车内摄像头监控')"></button>
-        </div>
-
-        <div class="ctrl-row">
-          <div>
-            <div class="c-title">开启 FSD 渲染可视化</div>
-            <div class="c-desc">激活车机更丰富的道路感知元素渲染</div>
-          </div>
-          <button id="swFsdViz" class="tswitch" onclick="toggleBool('fsdViz', 'FSD 可视化')"></button>
-        </div>
-
-        <div class="ctrl-row">
-          <div>
-            <div class="c-title">AP 激活期间自动避让可视化</div>
-            <div class="c-desc">挂入 AP 时暂停可视化标志位，防止部分固件版本冲突</div>
-          </div>
-          <button id="swVizPause" class="tswitch" onclick="toggleBool('vizPause', 'AP 激活避让')"></button>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-
-<!-- ==================== SECONDARY VIEW 3: 动力、制动与电池预热 ==================== -->
+<!-- ==================== SECONDARY VIEW: 动力、制动与电池预热 ==================== -->
 <section id="view-drive" class="subview">
   <div class="sub-inner">
     <div class="sub-nav">
@@ -1105,10 +1164,10 @@ html, body {
         </div>
         <div class="ctrl-row" style="padding:14px 0 0;margin-top:12px;border-top:1px solid var(--border);border-bottom:none">
           <div>
-            <div class="c-title">挂入 AP 自动切舒适模式</div>
-            <div class="c-desc">AP 跟车启停更平顺防点头，退出 AP 自动恢复原踏板模式</div>
+            <div class="c-title">辅助驾驶时自动切舒适模式</div>
+            <div class="c-desc">跟车启停更平顺防点头，退出辅助驾驶自动恢复原踏板模式</div>
           </div>
-          <button id="swApChill" class="tswitch" onclick="toggleBool('apChill', 'AP 自动舒适跟车')"></button>
+          <button id="swApChill" class="tswitch" onclick="toggleBool('apChill', '自动切舒适跟车')"></button>
         </div>
       </div>
 
@@ -1153,35 +1212,35 @@ html, body {
 </section>
 
 
-<!-- ==================== SECONDARY VIEW 4: 召唤与售后服务 ==================== -->
+<!-- ==================== SECONDARY VIEW: 召唤距离与服务模式 ==================== -->
 <section id="view-summon" class="subview">
   <div class="sub-inner">
     <div class="sub-nav">
       <button class="back-btn" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
-      <span class="sub-title">召唤与售后服务</span>
+      <span class="sub-title">召唤距离与服务模式</span>
       <span></span>
     </div>
 
     <div class="sub-content">
-      <div class="sec-label">远距智能召唤</div>
+      <div class="sec-label">远距召唤解锁</div>
       <div class="list-card">
         <div class="ctrl-row">
           <div>
             <div class="c-title">±85m 远距召唤解锁</div>
-            <div class="c-desc">解除欧标 ECE R79 对智能召唤约 12 米的距离上限限制（需配合 EAP / FSD 等级使用）</div>
+            <div class="c-desc">解除欧标 ECE R79 对智能召唤约 12 米的距离上限限制（需配合 2+2 / 3+3 等级使用）</div>
           </div>
           <button id="swSum85" class="tswitch" onclick="toggleBool('sum85', '±85m 远距召唤')"></button>
         </div>
       </div>
 
-      <div class="sec-label">售后诊断维护</div>
+      <div class="sec-label">诊断与维护</div>
       <div class="card-block">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-          <div class="c-title">一键进入服务模式 (Service Mode)</div>
+          <div class="c-title">一键进入服务模式</div>
           <span id="svcGearTag" class="bus-tag">需挂 P 挡</span>
         </div>
         <div class="c-desc" style="margin-bottom:14px">
-          向车身总线单次发送 0x284 服务模式指令，车机屏幕弹出维护边框后确认即可进入。出于行车安全，仅在车辆挂入 P 挡静止时允许触发。
+          向车身总线单次发送 0x284 维护模式请求，车机屏幕弹出维护边框后确认即可进入。仅在车辆挂入 P 挡静止时允许触发。
         </div>
         <button class="t-btn" style="width:100%" onclick="askServiceMode()">进入服务模式</button>
       </div>
@@ -1190,17 +1249,149 @@ html, body {
 </section>
 
 
-<!-- ==================== SECONDARY VIEW 5: 网关硬件与软件升级 ==================== -->
-<section id="view-sys" class="subview">
+<!-- ==================== PROMOTED VIEW 1: 车型选择 ==================== -->
+<section id="view-model" class="subview">
   <div class="sub-inner">
     <div class="sub-nav">
       <button class="back-btn" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
-      <span class="sub-title">网关硬件与软件升级</span>
+      <span class="sub-title">车型选择</span>
       <span></span>
     </div>
 
     <div class="sub-content">
-      <div class="sec-label">三路 CAN 总线实时状态（3 秒无原车帧自动静默锁止）</div>
+      <div class="sec-label">请选择您车辆对应的硬件转向与总线架构（点选即刻保存生效）</div>
+      <div class="list-card">
+        <div id="arch0" class="arch-row" onclick="selectProfile(0)">
+          <div>
+            <div class="c-title">经典双拨杆架构 (2019–2024)</div>
+            <div class="c-desc">左右双实体拨杆 · CAN1=车身 / CAN2=底盘 / CAN3=智驾</div>
+          </div>
+          <span class="radio-ring"></span>
+        </div>
+
+        <div id="arch1" class="arch-row" onclick="selectProfile(1)">
+          <div>
+            <div class="c-title">无拨杆方向盘按键架构 (2024+ 焕新轿车)</div>
+            <div class="c-desc">方向盘转向灯按键 (0x3C2) + 屏幕换挡 · 标准三路拓扑</div>
+          </div>
+          <span class="radio-ring"></span>
+        </div>
+
+        <div id="arch2" class="arch-row" onclick="selectProfile(2)">
+          <div>
+            <div class="c-title">单左转向拨杆架构 (2025+ 焕新 SUV)</div>
+            <div class="c-desc">保留左侧实体转向拨杆 (0x249) + 屏幕换挡 · 标准三路拓扑</div>
+          </div>
+          <span class="radio-ring"></span>
+        </div>
+
+        <div id="arch3" class="arch-row" onclick="selectProfile(3)">
+          <div>
+            <div class="c-title">六座加长版架构 (CAN1 / CAN2 交叉拓扑)</div>
+            <div class="c-desc">CAN1=底盘 / CAN2=车身 / CAN3=智驾（无需改焊线序，软件自动对调）</div>
+          </div>
+          <span class="radio-ring"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ==================== PROMOTED VIEW 2: 无线设置 (含隐藏 SSID) ==================== -->
+<section id="view-wifi" class="subview">
+  <div class="sub-inner">
+    <div class="sub-nav">
+      <button class="back-btn" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
+      <span class="sub-title">无线设置</span>
+      <span></span>
+    </div>
+
+    <div class="sub-content">
+      <div class="sec-label">当前连接状态</div>
+      <div class="card-block">
+        <div class="c-title" id="wifiModeBadge">Wi-Fi 热点模式</div>
+        <div class="c-desc" id="wifiIpDesc" style="margin-top:4px">管理地址：192.168.4.1（若为无无线模块的 ETH 板卡将自动切换有线网口）</div>
+      </div>
+
+      <div class="sec-label">Wi-Fi 热点参数配置</div>
+      <div class="card-block">
+        <div class="field-row">
+          <label>热点名称</label>
+          <input id="ssidInp" class="t-input" maxlength="32" placeholder="ESP32-P4-3CAN">
+        </div>
+        <div class="field-row">
+          <label>热点密码</label>
+          <input id="passInp" class="t-input" type="password" maxlength="32" placeholder="不修改请留空 (至少 8 位)">
+        </div>
+
+        <div class="ctrl-row" style="padding:14px 0;margin-top:6px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+          <div>
+            <div class="c-title">隐藏 Wi-Fi 热点名称 (防扫描)</div>
+            <div class="c-desc">开启后他人无法搜到该热点；您只需在手机 Wi-Fi 列表底部点“其他网络”手动输入一次名称与密码，后续上车依然自动重连</div>
+          </div>
+          <button id="swWfHide" class="tswitch" onclick="toggleLocalWifiHide()"></button>
+        </div>
+
+        <div class="field-row" style="margin-top:12px">
+          <label>页脚签名</label>
+          <input id="aboutInp" class="t-input" maxlength="60" placeholder="自定义首页底部签名文字">
+        </div>
+
+        <button class="t-btn primary" style="width:100%;margin-top:6px" onclick="saveWifiConfig()">保存无线设置（自动重启热点生效）</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ==================== PROMOTED VIEW 3: 固件升级 (OTA) ==================== -->
+<section id="view-ota" class="subview">
+  <div class="sub-inner">
+    <div class="sub-nav">
+      <button class="back-btn" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
+      <span class="sub-title">固件升级 (OTA)</span>
+      <span></span>
+    </div>
+
+    <div class="sub-content">
+      <div class="sec-label">无线固件刷写</div>
+      <div class="card-block">
+        <div class="c-title" id="otaVerTitle">当前固件版本 v1.0.1</div>
+        <div class="c-desc" id="otaUptimeDesc" style="margin-top:4px;margin-bottom:16px">设备运行正常 · 请选择编译生成的 .OTA.bin 固件文件进行无线升级</div>
+
+        <input id="otaFile" type="file" accept=".bin" style="display:none" onchange="uploadOta(this)">
+        <button class="t-btn primary" style="width:100%;padding:14px" onclick="document.getElementById('otaFile').click()">
+          选择 .bin 固件包开始升级
+        </button>
+
+        <div id="otaTrack" class="prog-track"><div id="otaFill" class="prog-fill"></div></div>
+        <div id="otaStatus" class="c-desc" style="text-align:center;margin-top:8px"></div>
+      </div>
+
+      <div class="sec-label">设备电源与重置</div>
+      <div class="card-block">
+        <div class="climate-actions">
+          <button class="t-btn" onclick="askSysAction('reboot')">重启网关</button>
+          <button class="t-btn danger" onclick="askSysAction('reset')">恢复出厂设置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ==================== SECONDARY VIEW: 三路总线与硬件引脚 ==================== -->
+<section id="view-bus" class="subview">
+  <div class="sub-inner">
+    <div class="sub-nav">
+      <button class="back-btn" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
+      <span class="sub-title">三路总线与硬件引脚</span>
+      <span></span>
+    </div>
+
+    <div class="sub-content">
+      <div class="sec-label">三路 CAN 总线实时通信（超 3 秒无原车帧自动静默锁止零发包）</div>
       <div class="list-card">
         <div class="bus-card">
           <div>
@@ -1225,17 +1416,7 @@ html, body {
         </div>
       </div>
 
-      <div class="sec-label">车型架构与总线拓扑</div>
-      <div class="card-block">
-        <div class="seg-bar" id="segProfile" style="flex-wrap:wrap">
-          <button class="seg-opt" style="flex:1 1 46%" onclick="selectProfile(0)">经典 3 / Y (双拨杆)</button>
-          <button class="seg-opt" style="flex:1 1 46%" onclick="selectProfile(1)">焕新 3 (无拨杆)</button>
-          <button class="seg-opt" style="flex:1 1 46%" onclick="selectProfile(2)">焕新 Y (Juniper)</button>
-          <button class="seg-opt" style="flex:1 1 46%" onclick="selectProfile(3)">Model YL (六座)</button>
-        </div>
-      </div>
-
-      <div class="sec-label">网络与硬件 GPIO 引脚</div>
+      <div class="sec-label">ESP32-P4 硬件 TWAI 引脚映射</div>
       <div class="card-block">
         <div class="pin-row">
           <div class="pin-cell">
@@ -1251,39 +1432,7 @@ html, body {
             <div class="pin-inputs"><input id="tx2" type="number" value="26"><input id="rx2" type="number" value="27"></div>
           </div>
         </div>
-
-        <div class="field-row">
-          <label>热点名称</label>
-          <input id="ssidInp" class="t-input" maxlength="32" placeholder="ESP32-P4-3CAN">
-        </div>
-        <div class="field-row">
-          <label>热点密码</label>
-          <input id="passInp" class="t-input" type="password" maxlength="32" placeholder="不修改请留空 (至少 8 位)">
-        </div>
-        <div class="field-row">
-          <label>页脚签名</label>
-          <input id="aboutInp" class="t-input" maxlength="60" placeholder="自定义页脚文字">
-        </div>
-        <button class="t-btn primary" style="width:100%;margin-top:4px" onclick="saveSysConfig()">保存网络与引脚设置</button>
-      </div>
-
-      <div class="sec-label">软件无线升级 (OTA)</div>
-      <div class="card-block">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-          <div>
-            <div class="c-title" id="sysVerTxt">固件版本 v1.0.0</div>
-            <div class="c-desc" id="sysNetInfo">网络：192.168.4.1</div>
-          </div>
-        </div>
-        <input id="otaFile" type="file" accept=".bin" style="display:none" onchange="uploadOta(this)">
-        <button class="t-btn primary" style="width:100%" onclick="document.getElementById('otaFile').click()">选择 .bin 固件包升级</button>
-        <div id="otaTrack" class="prog-track"><div id="otaFill" class="prog-fill"></div></div>
-        <div id="otaStatus" class="c-desc" style="text-align:center;margin-top:8px"></div>
-
-        <div class="climate-actions" style="margin-top:12px">
-          <button class="t-btn" onclick="askSysAction('reboot')">重启网关</button>
-          <button class="t-btn danger" onclick="askSysAction('reset')">恢复出厂设置</button>
-        </div>
+        <button class="t-btn primary" style="width:100%" onclick="savePinConfig()">保存 GPIO 引脚并重启</button>
       </div>
     </div>
   </div>
@@ -1307,11 +1456,12 @@ html, body {
 <script>
 const IS_LOCAL_PREVIEW = (location.protocol === 'file:');
 let S = null;
-let formDirty = false;
+let wifiFormDirty = false;
+let pinFormDirty  = false;
+let pendingWfHide = 0;
 
-// Local preview mock state so opening dashboard.html directly on Mac/PC works smoothly
 const MOCK_STATE = {
-  ver: "1.0.0", up: 128, gear: "P", spd: 0, ap: 0, apRaw: 2, nagReq: 0, nagPulse: 0,
+  ver: "1.0.1", up: 186, gear: "P", spd: 0, ap: 0, apRaw: 2, nagReq: 0, nagPulse: 0,
   turn: 0, trq: 0.0, brk: 0, strobe: 0,
   bValid: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   wDuty: 0, wOn: 0, wAct: 0, sAct: [0,0,0,0,0], effPedal: -1, stkPedal: 1,
@@ -1321,21 +1471,25 @@ const MOCK_STATE = {
     {name:"PARTY", port:3, txPin:26, rxPin:27, rx:9650, tx:0, blk:0, fresh:1, age:25, off:0, ok:1}
   ],
   cfg: {
-    profile: 0, nag: 1, blinker: 1, contAp: 1, dmsOff: 1, apTier: 2, fsdViz: 0, vizPause: 1, sum85: 1,
+    profile: 0, nag: 1, blinker: 1, contAp: 1, dmsOff: 1, apTier: 2, fbRst: 1, snapOk: 1,
+    fsdViz: 0, vizPause: 1, sum85: 1,
     wHeat: -1, sHeat: [-1,-1,-1,-1,-1], htUnlock: 1, bPre: 0, bTgt: 35,
     pedal: -1, apChill: 1, brkMode: 1,
     txPins: [20,22,26], rxPins: [21,23,27],
-    ssid: "ESP32-P4-3CAN", about: "ESP32-P4-3Can · v1.0.0"
+    wfHide: 0, ssid: "ESP32-P4-3CAN", about: "ESP32-P4-3Can 开源三路网关 · MIT"
   },
   net: {mode: "WIFI", ip: "192.168.4.1", clients: 1}
 };
 
-['tx0','rx0','tx1','rx1','tx2','rx2','ssidInp','passInp','aboutInp'].forEach(id => {
+['ssidInp','passInp','aboutInp'].forEach(id => {
   const el = document.getElementById(id);
-  if (el) el.addEventListener('input', () => { formDirty = true; });
+  if (el) el.addEventListener('input', () => { wifiFormDirty = true; });
+});
+['tx0','rx0','tx1','rx1','tx2','rx2'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('input', () => { pinFormDirty = true; });
 });
 
-// Secondary view navigation (supports hardware back gesture via location.hash)
 function openView(name) {
   document.querySelectorAll('.subview').forEach(v => v.classList.remove('open'));
   const target = document.getElementById('view-' + name);
@@ -1357,7 +1511,6 @@ window.addEventListener('popstate', () => {
   }
 });
 
-// Toast & Modal helpers
 let toastT = null;
 function showToast(msg) {
   if (!msg) return;
@@ -1365,7 +1518,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastT);
-  toastT = setTimeout(() => el.classList.remove('show'), 1800);
+  toastT = setTimeout(() => el.classList.remove('show'), 1900);
 }
 
 let modalCb = null;
@@ -1384,7 +1537,6 @@ function closeModal() {
   modalCb = null;
 }
 
-// API communication (with instant local preview fallback)
 async function apiSet(params, toastMsg) {
   if (IS_LOCAL_PREVIEW) {
     applyMockSet(params);
@@ -1407,7 +1559,7 @@ async function apiSet(params, toastMsg) {
 
 function applyMockSet(p) {
   const c = MOCK_STATE.cfg;
-  ['nag','blinker','contAp','dmsOff','apTier','fsdViz','vizPause','sum85','wHeat','htUnlock','bPre','bTgt','pedal','apChill','brkMode'].forEach(k => {
+  ['nag','blinker','contAp','dmsOff','apTier','fbRst','fsdViz','vizPause','sum85','wHeat','htUnlock','bPre','bTgt','pedal','apChill','brkMode'].forEach(k => {
     if (p[k] !== undefined) c[k] = Number(p[k]);
   });
   for (let i = 0; i < 5; i++) if (p['s'+i] !== undefined) c.sHeat[i] = Number(p['s'+i]);
@@ -1424,7 +1576,7 @@ function toggleBool(key, label) {
 function quickToggleLane() {
   if (!S) return;
   const next = (S.cfg.blinker || S.cfg.contAp) ? 0 : 1;
-  apiSet({blinker: next, contAp: next}, next ? '自动超车与连续 AP 已开启' : '自动变道辅助已关闭');
+  apiSet({blinker: next, contAp: next}, next ? '自动超车与变道恢复已开启' : '自动变道辅助已关闭');
 }
 
 function toggleBattQuick() {
@@ -1433,7 +1585,6 @@ function toggleBattQuick() {
   apiSet({bPre: next}, next ? ('电池预热已开启（目标 ' + S.cfg.bTgt + '°C）') : '电池预热已停止');
 }
 
-// Cabin Heating interactions
 function cycleWheelHeat() {
   if (!S) return;
   const order = [-1, 1, 2, 3, 0];
@@ -1452,7 +1603,7 @@ function cycleSeat(i) {
 }
 
 function setApTier(mode) {
-  const names = ['已切回原厂默认','已开启 TLSSC 红绿灯识别','已开启 EAP (2+2) 无重启增强','已开启 FSD (3+3) 无重启增强'];
+  const names = ['已切回原厂默认','已开启红绿灯与停车线识别','已开启 2+2 导航变道覆盖','已开启 3+3 全阶等级覆盖'];
   apiSet({apTier: mode}, names[mode]);
 }
 
@@ -1471,7 +1622,7 @@ function askServiceMode() {
     showToast('安全限制：请先挂入 P 挡驻车后再操作');
     return;
   }
-  openModal('进入服务模式', '确认向车辆发送进入售后服务模式请求？（仅驻车静止时可用）', '确认进入', false, async () => {
+  openModal('进入服务模式', '确认向车辆发送进入维护服务模式请求？（仅 P 挡驻车静止时可用）', '确认进入', false, async () => {
     if (IS_LOCAL_PREVIEW) { showToast('演示模式：已发送 0x284 服务模式请求'); return; }
     try {
       const r = await fetch('/api/service_mode', {method: 'POST'});
@@ -1482,36 +1633,77 @@ function askServiceMode() {
 }
 
 async function selectProfile(p) {
-  const names = ['Model 3 / Y 经典双拨杆','Model 3 焕新版','Model Y 焕新版','Model YL 六座版'];
-  if (IS_LOCAL_PREVIEW) { MOCK_STATE.cfg.profile = p; render(MOCK_STATE); showToast('车型已切换：' + names[p]); return; }
+  const names = ['经典双拨杆架构','无拨杆方向盘按键架构','单左转向拨杆架构','六座交叉拓扑架构'];
+  if (IS_LOCAL_PREVIEW) { MOCK_STATE.cfg.profile = p; render(MOCK_STATE); showToast('已切换：' + names[p]); return; }
   await fetch('/api/sys', {
     method: 'POST',
     headers: {'Content-Type': 'application/x-www-form-urlencoded'},
     body: new URLSearchParams({profile: p}).toString()
   });
-  showToast('车型已切换：' + names[p]);
+  showToast('已切换：' + names[p]);
   fetchState();
 }
 
-async function saveSysConfig() {
+function toggleLocalWifiHide() {
+  wifiFormDirty = true;
+  pendingWfHide = pendingWfHide ? 0 : 1;
+  setSw('swWfHide', pendingWfHide);
+}
+
+function saveWifiConfig() {
+  const ssid = document.getElementById('ssidInp').value.trim();
+  const pass = document.getElementById('passInp').value;
+  const about = document.getElementById('aboutInp').value.trim();
+
+  if (!ssid) { showToast('热点名称不能为空'); return; }
+  if (pass.length > 0 && pass.length < 8) { showToast('Wi-Fi 密码至少需要 8 位字符'); return; }
+
+  const doSave = async () => {
+    if (IS_LOCAL_PREVIEW) {
+      MOCK_STATE.cfg.ssid = ssid;
+      MOCK_STATE.cfg.wfHide = pendingWfHide;
+      MOCK_STATE.cfg.about = about || MOCK_STATE.cfg.about;
+      wifiFormDirty = false;
+      render(MOCK_STATE);
+      showToast('无线设置已保存');
+      return;
+    }
+    try {
+      const r = await fetch('/api/sys', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: new URLSearchParams({ssid, pass, wfHide: pendingWfHide, about}).toString()
+      });
+      const d = await r.json();
+      wifiFormDirty = false;
+      document.getElementById('passInp').value = '';
+      showToast(d.reboot ? '已保存，无线热点正在重启...' : '无线设置已保存');
+    } catch (e) { showToast('保存失败'); }
+  };
+
+  if (pendingWfHide) {
+    openModal(
+      '开启隐藏热点确认',
+      '隐藏后手机列表将不再直接显示「' + ssid + '」。请牢记该名称，在手机 Wi-Fi 底部点“其他网络”手动输入名称与密码即可连接。',
+      '我已记牢，保存',
+      false,
+      doSave
+    );
+  } else {
+    doSave();
+  }
+}
+
+async function savePinConfig() {
   const params = {
     tx0: document.getElementById('tx0').value,
     rx0: document.getElementById('rx0').value,
     tx1: document.getElementById('tx1').value,
     rx1: document.getElementById('rx1').value,
     tx2: document.getElementById('tx2').value,
-    rx2: document.getElementById('rx2').value,
-    ssid: document.getElementById('ssidInp').value.trim(),
-    pass: document.getElementById('passInp').value,
-    about: document.getElementById('aboutInp').value.trim()
+    rx2: document.getElementById('rx2').value
   };
-  if (IS_LOCAL_PREVIEW) {
-    MOCK_STATE.cfg.about = params.about || MOCK_STATE.cfg.about;
-    formDirty = false;
-    render(MOCK_STATE);
-    showToast('配置已保存');
-    return;
-  }
+  if (IS_LOCAL_PREVIEW) { pinFormDirty = false; showToast('引脚配置已保存'); return; }
   try {
     const r = await fetch('/api/sys', {
       method: 'POST',
@@ -1519,9 +1711,8 @@ async function saveSysConfig() {
       body: new URLSearchParams(params).toString()
     });
     const d = await r.json();
-    formDirty = false;
-    document.getElementById('passInp').value = '';
-    showToast(d.reboot ? '已保存，网关正在重启...' : '设置已保存');
+    pinFormDirty = false;
+    showToast(d.reboot ? '引脚已更新，网关正在重启...' : '引脚已保存');
   } catch (e) { showToast('保存失败'); }
 }
 
@@ -1529,7 +1720,7 @@ function askSysAction(act) {
   const isReset = (act === 'reset');
   openModal(
     isReset ? '恢复出厂设置' : '重启网关',
-    isReset ? '所有功能配置、热点密码与引脚映射将恢复至出厂默认值并重启。' : '网关将立即重新启动，期间无线连接会短暂断开约 3 秒。',
+    isReset ? '所有功能配置、热点名称密码、隐藏状态与保存的报文镜像都将恢复出厂默认值并重启。' : '网关将立即重新启动，期间无线连接会短暂断开约 3 秒。',
     isReset ? '确认重置' : '立即重启',
     isReset,
     async () => {
@@ -1579,7 +1770,6 @@ function uploadOta(inp) {
   xhr.send(fd);
 }
 
-// Draw crisp Tesla-style 1/2/3 curved bacon waves on active heated seats
 function renderBaconWaves(containerId, level) {
   const g = document.getElementById(containerId);
   if (!g) return;
@@ -1600,16 +1790,15 @@ function render(d) {
   S = d;
   const c = d.cfg;
 
-  // 1. Home Header & Hero Vehicle
-  const modelTitles = ['Model 3 / Y', 'Model 3 焕新版', 'Model Y 焕新版', 'Model YL'];
-  document.getElementById('homeModelName').textContent = modelTitles[c.profile] || 'Model Y';
+  const archTitles = ['经典双拨杆架构', '无拨杆按键架构', '单左拨杆架构', '六座交叉拓扑架构'];
+  document.getElementById('homeModelName').textContent = archTitles[c.profile] || '智能三路网关';
 
   const hg = document.getElementById('homeGear');
   hg.textContent = d.gear;
   hg.classList.toggle('ap-active', !!d.ap);
 
   if (d.ap) {
-    document.getElementById('homeDriveTxt').textContent = Math.round(d.spd) + ' km/h · 自动辅助驾驶中';
+    document.getElementById('homeDriveTxt').textContent = Math.round(d.spd) + ' km/h · 辅助转向激活中';
   } else if (d.spd >= 1) {
     document.getElementById('homeDriveTxt').textContent = Math.round(d.spd) + ' km/h 行驶中';
   } else {
@@ -1623,7 +1812,6 @@ function render(d) {
     dot.className = 'bus-dot' + (d.bus[i].off ? ' err' : (d.bus[i].fresh ? ' ok' : ''));
   }
 
-  // Hero visual subtle reactive lighting
   const anyApFeat = d.ap || c.nag || c.apTier > 0;
   document.getElementById('heroApLanes').setAttribute('opacity', anyApFeat ? '1' : '0');
   document.getElementById('heroSummonRing').setAttribute('opacity', c.sum85 ? '0.55' : '0');
@@ -1631,7 +1819,7 @@ function render(d) {
   const anyCabinHeat = (c.wHeat > 0) || d.wOn || c.sHeat.some(v => v > 0) || d.sAct.some(v => v > 0);
   document.getElementById('heroHeatAura').setAttribute('opacity', anyCabinHeat ? '1' : '0');
 
-  // 2. Quick Control Dock
+  // Quick Dock
   document.getElementById('qNag').className = 'q-btn' + (c.nag ? ' on-blue' : '');
   document.getElementById('qLane').className = 'q-btn' + ((c.blinker || c.contAp) ? ' on-blue' : '');
   document.getElementById('qClimate').className = 'q-btn' + (anyCabinHeat ? ' on-heat' : '');
@@ -1639,15 +1827,15 @@ function render(d) {
   document.getElementById('qBatt').className = 'q-btn' + ((c.bPre || d.bHeat) ? ' on-heat' : '');
   document.getElementById('qBattLbl').textContent = c.bPre ? ('预热 ' + c.bTgt + '°C') : '电池预热';
 
-  // 3. Home Category Dynamic Subtitles
+  // First-level Menu Subtitles
   const apParts = [];
-  const tierNames = ['原厂', 'TLSSC 红绿灯', 'EAP 2+2', 'FSD 3+3'];
+  const tierNames = ['原厂', '红绿灯识别', '2+2 导航级', '3+3 全阶'];
   if (c.nag) apParts.push('免接管');
   if (c.blinker) apParts.push('自动超车');
-  if (c.contAp) apParts.push('变道恢复 AP');
+  if (c.contAp) apParts.push('变道自动恢复');
   if (c.apTier > 0) apParts.push(tierNames[c.apTier]);
-  if (c.dmsOff) apParts.push('屏蔽摄像头监控');
-  document.getElementById('subAp').textContent = apParts.length ? apParts.join(' · ') : '当前全部跟随原厂设置';
+  if (c.dmsOff) apParts.push('屏蔽视线监控');
+  document.getElementById('subAp').textContent = apParts.length ? apParts.join(' · ') : '当前全部保持原厂默认';
 
   const climParts = [];
   const wNames = {'-1':'','0':'关','1':'自动','2':'1档','3':'2档'};
@@ -1656,11 +1844,11 @@ function render(d) {
   for (let i = 0; i < 5; i++) {
     if (c.sHeat[i] > 0) climParts.push(sShort[i] + ' ' + c.sHeat[i] + '档');
   }
-  document.getElementById('subClimate').textContent = climParts.length ? climParts.join(' · ') : '方向盘与五座当前跟随原厂';
+  document.getElementById('subClimate').textContent = climParts.length ? climParts.join(' · ') : '点入车辆内饰图独立控制方向盘与五座';
 
   const pedalMapTxt = {'-1':'原厂踏板','0':'舒适模式','1':'标准模式','2':'运动模式'};
   const drvParts = [pedalMapTxt[String(c.pedal)]];
-  if (c.apChill) drvParts.push('AP 自动切舒适');
+  if (c.apChill) drvParts.push('智驾自动切舒适');
   if (c.bPre) drvParts.push('电池预热中');
   else if (d.bValid) drvParts.push('电池 ' + d.bTemp.toFixed(1) + '°C');
   if (c.brkMode > 0) drvParts.push('急刹双闪');
@@ -1669,14 +1857,48 @@ function render(d) {
   document.getElementById('subSummon').textContent =
     (c.sum85 ? '±85m 远距召唤已解锁' : '召唤距离原厂') + ' · ' + (d.gear === 'P' ? 'P 挡可进服务模式' : '行驶中锁定服务模式');
 
+  document.getElementById('subModel').textContent = '当前：' + (archTitles[c.profile] || archTitles[0]);
+
+  if (d.net.mode === 'ETH') {
+    document.getElementById('subWifi').textContent = '有线以太网 ETH 已激活 · ' + d.net.ip;
+  } else {
+    document.getElementById('subWifi').textContent =
+      c.ssid + (c.wfHide ? '（已隐藏 SSID）' : '（公开广播）') + ' · ' + d.net.ip;
+  }
+
+  document.getElementById('subOta').textContent = '当前固件 v' + d.ver + ' · 选择 .bin 无线升级或重置';
+
   const liveBuses = d.bus.filter(b => b.fresh).length;
-  document.getElementById('subSys').textContent =
-    (liveBuses > 0 ? (liveBuses + '/3 路总线在线') : '车辆休眠静默保护中') + ' · ' +
-    (d.net.mode === 'ETH' ? '有线 ETH' : c.ssid) + ' · v' + d.ver;
+  document.getElementById('subBus').textContent =
+    (liveBuses > 0 ? (liveBuses + '/3 路总线实时在线') : '三路休眠静默保护中') +
+    ' · 引脚 ' + c.txPins[0] + '/' + c.rxPins[0] + ', ' + c.txPins[1] + '/' + c.rxPins[1] + ', ' + c.txPins[2] + '/' + c.rxPins[2];
 
   document.getElementById('homeFooter').textContent = c.about || ('ESP32-P4-3Can · v' + d.ver);
 
-  // 4. Secondary View: Cabin Climate SVG
+  // Secondary View: Driving & Lane Assist
+  const tierDescs = [
+    '保持原车配置，不主动发送 0x331 覆盖报文。',
+    '通过 0x3FD 开启红绿灯与停车线识别控制位（不改写 0x331）。',
+    '以 100ms 周期覆盖 CHASSIS 0x331 (0x12)，激活高速导航变道、召唤与自动泊车等级。注意：若冷启动供电晚于原车网关自检，车机仍可能出现一次配置同步重启。',
+    '以 100ms 周期覆盖 CHASSIS 0x331 (0x1B) 并联动红绿灯控制位，激活 3+3 全阶辅助等级。注意：若冷启动供电晚于原车网关自检，车机仍可能出现一次配置同步重启。'
+  ];
+  document.querySelectorAll('#segApTier .seg-opt').forEach((b, idx) => {
+    b.className = 'seg-opt' + (c.apTier === idx ? ' active-blue' : '');
+  });
+  document.getElementById('apTierDesc').textContent = tierDescs[c.apTier] || tierDescs[0];
+  setSw('swFbRst', c.fbRst);
+  document.getElementById('snapStatusDesc').textContent =
+    (c.snapOk ? '[已缓存断电前原车镜像] ' : '[等待首次捕获原车镜像] ') +
+    '休眠前自动保存原车 0x331/0x3FD 基准帧，下次通电收到首帧第 1 毫秒立即恢复覆盖，无需苦等 1 秒周期。';
+
+  setSw('swNag', c.nag);
+  setSw('swBlinker', c.blinker);
+  setSw('swContAp', c.contAp);
+  setSw('swDms', c.dmsOff);
+  setSw('swFsdViz', c.fsdViz);
+  setSw('swVizPause', c.vizPause);
+
+  // Secondary View: Cabin Climate SVG
   document.getElementById('climPwmTag').textContent = '方向盘功率 ' + d.wDuty + '%';
   const wGlowEl = document.getElementById('cGlowWheel');
   const wRingEl = document.getElementById('cRingWheel');
@@ -1721,25 +1943,7 @@ function render(d) {
   }
   setSw('swHtUnlock', c.htUnlock);
 
-  // 5. Secondary View: Autopilot
-  const tierDescs = [
-    '保持原车智驾配置，不主动发送 0x331 覆盖报文。',
-    '通过 0x3FD 开启红绿灯与停车标志识别控制（不改写 0x331）。',
-    '以 100ms 持续无重启覆盖 CHASSIS 0x331 (0x12)，解锁自动辅助导航驾驶、变道、召唤与自动泊车。',
-    '以 100ms 持续无重启覆盖 CHASSIS 0x331 (0x1B) 并联动 TLSSC，开启完整 FSD (3+3) 配置集。'
-  ];
-  document.querySelectorAll('#segApTier .seg-opt').forEach((b, idx) => {
-    b.className = 'seg-opt' + (c.apTier === idx ? ' active-blue' : '');
-  });
-  document.getElementById('apTierDesc').textContent = tierDescs[c.apTier] || tierDescs[0];
-  setSw('swNag', c.nag);
-  setSw('swBlinker', c.blinker);
-  setSw('swContAp', c.contAp);
-  setSw('swDms', c.dmsOff);
-  setSw('swFsdViz', c.fsdViz);
-  setSw('swVizPause', c.vizPause);
-
-  // 6. Secondary View: Dynamics & Battery
+  // Secondary View: Drive & Battery
   const pOrder = [-1, 0, 1, 2];
   document.querySelectorAll('#segPedal .seg-opt').forEach((b, idx) => {
     b.className = 'seg-opt' + (c.pedal === pOrder[idx] ? ' active' : '');
@@ -1763,18 +1967,42 @@ function render(d) {
     b.className = 'seg-opt' + (c.brkMode === idx ? ' active' : '');
   });
 
-  // 7. Secondary View: Summon & Service
+  // Secondary View: Summon & Service
   setSw('swSum85', c.sum85);
   const svcTag = document.getElementById('svcGearTag');
   svcTag.textContent = (d.gear === 'P') ? 'P 挡就绪' : '需挂 P 挡';
   svcTag.className = 'bus-tag' + (d.gear === 'P' ? ' live' : '');
 
-  // 8. Secondary View: Hardware & System
+  // Promoted View 1: Model Selection
+  for (let i = 0; i < 4; i++) {
+    const row = document.getElementById('arch' + i);
+    if (row) row.classList.toggle('sel', c.profile === i);
+  }
+
+  // Promoted View 2: Wi-Fi Settings
+  document.getElementById('wifiModeBadge').textContent =
+    d.net.mode === 'ETH' ? '当前运行于：有线以太网 (ETH)' : ('当前运行于：Wi-Fi 热点（已连接 ' + d.net.clients + ' 台设备）');
+  document.getElementById('wifiIpDesc').textContent =
+    '网关管理地址：http://' + d.net.ip + (c.wfHide ? ' · 当前已开启隐藏热点广播' : '');
+
+  if (!wifiFormDirty) {
+    document.getElementById('ssidInp').value = c.ssid || '';
+    document.getElementById('aboutInp').value = c.about || '';
+    pendingWfHide = c.wfHide ? 1 : 0;
+    setSw('swWfHide', pendingWfHide);
+  }
+
+  // Promoted View 3: Firmware OTA
+  document.getElementById('otaVerTitle').textContent = '当前固件版本 v' + d.ver;
+  document.getElementById('otaUptimeDesc').textContent =
+    '本次已稳定运行 ' + d.up + ' 秒 · 请选择 .OTA.bin 固件文件无线升级';
+
+  // Secondary View: Bus & Pins
   const busTitles = ['BODY · 车身总线', 'CHASSIS · 底盘智驾', 'PARTY · 动力转向'];
   for (let i = 0; i < 3; i++) {
     const b = d.bus[i];
     document.getElementById('bName' + i).textContent =
-      busTitles[i] + ' (CAN' + b.port + ' · ' + b.txPin + '/' + b.rxPin + ')';
+      busTitles[i] + ' (CAN' + b.port + ' · GPIO ' + b.txPin + '/' + b.rxPin + ')';
     document.getElementById('bCnt' + i).textContent = 'RX ' + b.rx + ' · TX ' + b.tx;
     const tag = document.getElementById('bTag' + i);
     if (b.off) {
@@ -1786,22 +2014,12 @@ function render(d) {
     }
   }
 
-  document.querySelectorAll('#segProfile .seg-opt').forEach((b, idx) => {
-    b.className = 'seg-opt' + (c.profile === idx ? ' active-blue' : '');
-  });
-
-  if (!formDirty) {
+  if (!pinFormDirty) {
     for (let i = 0; i < 3; i++) {
       document.getElementById('tx' + i).value = c.txPins[i];
       document.getElementById('rx' + i).value = c.rxPins[i];
     }
-    document.getElementById('ssidInp').value = c.ssid || '';
-    document.getElementById('aboutInp').value = c.about || '';
   }
-
-  document.getElementById('sysVerTxt').textContent = '固件版本 v' + d.ver + '（运行 ' + d.up + ' 秒）';
-  document.getElementById('sysNetInfo').textContent =
-    (d.net.mode === 'ETH' ? '有线以太网 ETH · ' : ('Wi-Fi 热点 ' + c.ssid + ' · ')) + d.net.ip;
 }
 
 async function fetchState() {

@@ -23,7 +23,13 @@ public:
   }
 
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
-    if (role != BUS_BODY || dlc != 8) return;
+    if (role != BUS_BODY) return;
+
+    if (!_bodyWasFresh && gConfig.cfg.fastBootRestore && anyHeatOverride()) {
+      _bodyWasFresh = true;
+      pushImmediate();
+    }
+    if (dlc != 8) return;
 
     // 1. Steering wheel heating: 0x294 (UI_vehicleControl3)
     if (id == 0x294 && gConfig.cfg.wheelHeat >= 0) {
@@ -97,6 +103,7 @@ public:
   }
 
   void tick(uint32_t nowMs) {
+    _bodyWasFresh = gState.isRoleFresh(BUS_BODY, nowMs);
     if (_re294Pend && nowMs >= _re294AtMs) {
       _re294Pend = false;
       if (gConfig.cfg.wheelHeat >= 0 && gCan.sendFrame(BUS_BODY, 0x294, _re294, 8)) {
@@ -133,6 +140,7 @@ public:
   }
 
 private:
+  bool     _bodyWasFresh = false;
   bool     _re294Pend   = false;
   uint32_t _re294AtMs   = 0;
   uint8_t  _re294[8]    = {0};

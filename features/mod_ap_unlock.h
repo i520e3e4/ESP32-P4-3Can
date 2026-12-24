@@ -13,7 +13,14 @@ public:
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
     if (role != BUS_CHASSIS) return;
 
-    // 1. Reboot-free EAP (0x12) / FSD (0x1B) override on CHASSIS 0x331
+    // Sub-millisecond wake-up restore on the very first genuine CHASSIS frame
+    if (!_chassisWasFresh && gConfig.cfg.fastBootRestore) {
+      _chassisWasFresh = true;
+      pushImmediate();
+      _last331BurstMs = nowMs;
+    }
+
+    // 1. 0x331 tier override on CHASSIS (0x12 = 2+2, 0x1B = 3+3)
     if (id == 0x331 && dlc >= 6) {
       uint8_t target = target331Byte0();
       if (target != 0 && d[0] != target) {
@@ -40,6 +47,15 @@ public:
   }
 
   void tick(uint32_t nowMs) {
+    bool chassisFresh = gState.isRoleFresh(BUS_CHASSIS, nowMs);
+
+    // Instant wake-up restore: the very first millisecond CHASSIS wakes up, push cached snapshot immediately
+    if (chassisFresh && !_chassisWasFresh && gConfig.cfg.fastBootRestore) {
+      pushImmediate();
+      _last331BurstMs = nowMs;
+    }
+    _chassisWasFresh = chassisFresh;
+
     // 15 ms delayed reinforcement for 0x3FD
     if (_reinforce3FDPending && nowMs >= _reinforce3FDAtMs) {
       _reinforce3FDPending = false;
@@ -48,9 +64,9 @@ public:
       }
     }
 
-    // 100 ms continuous anti-reboot 0x331 override on CHASSIS (strictly gated by 3s bus freshness in gCan)
+    // 100 ms periodic 0x331 override on CHASSIS (strictly gated by 3s bus freshness in gCan)
     uint8_t target = target331Byte0();
-    if (target != 0 && (nowMs - _last331BurstMs >= 100)) {
+    if (target != 0 && chassisFresh && (nowMs - _last331BurstMs >= 100)) {
       _last331BurstMs = nowMs;
       if (gState.f331_apTier.valid) {
         send331Override(gState.f331_apTier.data, gState.f331_apTier.dlc, target);
@@ -64,8 +80,13 @@ public:
   // Push immediate 0x3FD / 0x331 update right after UI toggle
   void pushImmediate() {
     uint8_t target = target331Byte0();
-    if (target != 0 && gState.f331_apTier.valid) {
-      send331Override(gState.f331_apTier.data, gState.f331_apTier.dlc, target);
+    if (target != 0) {
+      if (gState.f331_apTier.valid) {
+        send331Override(gState.f331_apTier.data, gState.f331_apTier.dlc, target);
+      } else {
+        uint8_t blank[6] = {target, 0, 0, 0, 0, 0};
+        if (gCan.sendFrame(BUS_CHASSIS, 0x331, blank, 6)) tx331Count++;
+      }
     }
     if (gState.f3FD_apMux0.valid) {
       uint8_t out0[8];
@@ -80,6 +101,7 @@ public:
   }
 
 private:
+  bool     _chassisWasFresh     = false;
   uint32_t _last331BurstMs      = 0;
   bool     _reinforce3FDPending = false;
   uint32_t _reinforce3FDAtMs    = 0;

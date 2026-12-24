@@ -136,6 +136,8 @@ private:
     j += "\"contAp\":" + String(c.continuousAp ? 1 : 0) + ",";
     j += "\"dmsOff\":" + String(c.dmsSuppress ? 1 : 0) + ",";
     j += "\"apTier\":" + String(c.apTierMode) + ",";
+    j += "\"fbRst\":" + String(c.fastBootRestore ? 1 : 0) + ",";
+    j += "\"snapOk\":" + String(gConfig.hasValidSnapshot() ? 1 : 0) + ",";
     j += "\"fsdViz\":" + String(c.fsdViz ? 1 : 0) + ",";
     j += "\"vizPause\":" + String(c.fsdVizPauseOnAp ? 1 : 0) + ",";
     j += "\"sum85\":" + String(c.summon85m ? 1 : 0) + ",";
@@ -154,6 +156,7 @@ private:
     j += "\"brkMode\":" + String(c.brakeStrobeMode) + ",";
     j += "\"txPins\":[" + String(c.canTx[0]) + "," + String(c.canTx[1]) + "," + String(c.canTx[2]) + "],";
     j += "\"rxPins\":[" + String(c.canRx[0]) + "," + String(c.canRx[1]) + "," + String(c.canRx[2]) + "],";
+    j += "\"wfHide\":" + String(c.wifiHidden ? 1 : 0) + ",";
     j += "\"ssid\":";
     appendEscapedJson(j, c.wifiSsid);
     j += ",\"about\":";
@@ -189,6 +192,7 @@ private:
     if (has("contAp"))   { c.continuousAp    = (val("contAp") != 0);   saveNeeded = true; }
     if (has("dmsOff"))   { c.dmsSuppress     = (val("dmsOff") != 0);   saveNeeded = true; pushAp = true; }
     if (has("apTier"))   { c.apTierMode      = constrain(val("apTier"), 0, 3); saveNeeded = true; pushAp = true; }
+    if (has("fbRst"))    { c.fastBootRestore = (val("fbRst") != 0);    saveNeeded = true; }
     if (has("fsdViz"))   { c.fsdViz          = (val("fsdViz") != 0);   saveNeeded = true; pushAp = true; }
     if (has("vizPause")) { c.fsdVizPauseOnAp = (val("vizPause") != 0); saveNeeded = true; pushAp = true; }
     if (has("sum85"))    { c.summon85m       = (val("sum85") != 0);    saveNeeded = true; pushAp = true; }
@@ -281,6 +285,11 @@ private:
         scheduleReboot(400);
         return;
       }
+      if (act == "save_snap") {
+        gConfig.saveSnapshotIfChanged(gState.exportSnapshot());
+        _srv.send(200, "application/json; charset=utf-8", "{\"ok\":true,\"reboot\":false}");
+        return;
+      }
     }
 
     if (_srv.hasArg("profile")) {
@@ -314,6 +323,13 @@ private:
       if (p.length() >= 8 && p.length() <= 32 && p != c.wifiPass) {
         strlcpy(c.wifiPass, p.c_str(), sizeof(c.wifiPass));
         needReboot = true;
+      }
+    }
+    if (_srv.hasArg("wfHide")) {
+      bool hid = (_srv.arg("wfHide").toInt() != 0);
+      if (hid != c.wifiHidden) {
+        c.wifiHidden = hid;
+        needReboot   = true;
       }
     }
     if (_srv.hasArg("about")) {

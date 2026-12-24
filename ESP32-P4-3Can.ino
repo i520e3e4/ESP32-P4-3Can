@@ -24,6 +24,7 @@ static void canRealtimeTask(void* /*arg*/) {
     uint32_t nowMs = millis();
     gFeatures.tick(nowMs);
     gCan.checkBusHealth(nowMs);
+    gState.tickSnapshotSupervisor(nowMs);
     vTaskDelay(pdMS_TO_TICKS(1));
   }
 }
@@ -31,6 +32,9 @@ static void canRealtimeTask(void* /*arg*/) {
 void setup() {
   Serial.begin(115200);
   gConfig.begin();
+  if (gConfig.cfg.fastBootRestore && gConfig.hasValidSnapshot()) {
+    gState.restoreFromSnapshot(gConfig.savedSnap);
+  }
   gCan.begin(onCanStockFrame);
 
   // Pin deterministic CAN RX/TX processing to Core 1 so Web/OTA traffic never stalls CAN timing

@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include "board_config.h"
 #include "can_codec.h"
+#include "config_store.h"
 
 struct CachedCanFrame {
   uint8_t  data[8]   = {0};
@@ -95,6 +96,81 @@ public:
   bool isRoleFresh(BusRole role, uint32_t nowMs) const {
     uint32_t last = bus[role].lastRealRxMs;
     return (last != 0) && ((nowMs - last) <= STOCK_SILENCE_TIMEOUT_MS);
+  }
+
+  // Load pre-sleep stock CAN frame templates into RAM right at power-on
+  void restoreFromSnapshot(const CanSnapshotBlob& snap) {
+    if (snap.magic != SNAPSHOT_MAGIC) return;
+    if (snap.f331Dlc >= 6 && snap.f331Dlc <= 8) {
+      memcpy(f331_apTier.data, snap.f331, snap.f331Dlc);
+      f331_apTier.dlc   = snap.f331Dlc;
+      f331_apTier.valid = true;
+    }
+    if (snap.f3FD0Valid) {
+      memcpy(f3FD_apMux0.data, snap.f3FD0, 8);
+      f3FD_apMux0.dlc   = 8;
+      f3FD_apMux0.valid = true;
+    }
+    if (snap.f3FD1Valid) {
+      memcpy(f3FD_apMux1.data, snap.f3FD1, 8);
+      f3FD_apMux1.dlc   = 8;
+      f3FD_apMux1.valid = true;
+    }
+    if (snap.f294Valid) {
+      memcpy(f294_wheel.data, snap.f294, 8);
+      f294_wheel.dlc   = 8;
+      f294_wheel.valid = true;
+    }
+    if (snap.f273Valid) {
+      memcpy(f273_vehCtrl.data, snap.f273, 8);
+      f273_vehCtrl.dlc   = 8;
+      f273_vehCtrl.valid = true;
+    }
+  }
+
+  CanSnapshotBlob exportSnapshot() const {
+    CanSnapshotBlob s = {};
+    s.magic = SNAPSHOT_MAGIC;
+    if (f331_apTier.valid && f331_apTier.dlc >= 6) {
+      memcpy(s.f331, f331_apTier.data, f331_apTier.dlc);
+      s.f331Dlc = f331_apTier.dlc;
+    }
+    if (f3FD_apMux0.valid) {
+      memcpy(s.f3FD0, f3FD_apMux0.data, 8);
+      s.f3FD0Valid = 1;
+    }
+    if (f3FD_apMux1.valid) {
+      memcpy(s.f3FD1, f3FD_apMux1.data, 8);
+      s.f3FD1Valid = 1;
+    }
+    if (f294_wheel.valid) {
+      memcpy(s.f294, f294_wheel.data, 8);
+      s.f294Valid = 1;
+    }
+    if (f273_vehCtrl.valid) {
+      memcpy(s.f273, f273_vehCtrl.data, 8);
+      s.f273Valid = 1;
+    }
+    return s;
+  }
+
+  // Automatically persist stock frame templates once captured and whenever vehicle enters sleep
+  void tickSnapshotSupervisor(uint32_t nowMs) {
+    bool anyAwake = isRoleFresh(BUS_BODY, nowMs) || isRoleFresh(BUS_CHASSIS, nowMs);
+
+    // Save once as soon as live CHASSIS templates are first acquired after boot
+    if (!_bootSnapChecked && f331_apTier.rxMs != 0 && f3FD_apMux0.rxMs != 0 && f3FD_apMux1.rxMs != 0) {
+      _bootSnapChecked = true;
+      gConfig.saveSnapshotIfChanged(exportSnapshot());
+    }
+
+    // Save when vehicle transitions from awake -> sleep silence (while USB/12V power is still alive)
+    if (_wasAnyBusAwake && !anyAwake) {
+      if (f331_apTier.valid || f3FD_apMux0.valid || f294_wheel.valid) {
+        gConfig.saveSnapshotIfChanged(exportSnapshot());
+      }
+    }
+    _wasAnyBusAwake = anyAwake;
   }
 
   void onStockFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
@@ -350,6 +426,9 @@ public:
   }
 
 private:
+  bool _bootSnapChecked = false;
+  bool _wasAnyBusAwake  = false;
+
   static void saveFrame(CachedCanFrame& slot, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
     memcpy(slot.data, d, dlc);
     slot.dlc   = dlc;

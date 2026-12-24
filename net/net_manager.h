@@ -30,7 +30,8 @@ public:
     if (WiFi.mode(WIFI_AP)) {
       WiFi.softAPConfig(localIp, gateway, subnet);
       const char* pass = (strlen(gConfig.cfg.wifiPass) >= 8) ? gConfig.cfg.wifiPass : nullptr;
-      if (WiFi.softAP(gConfig.cfg.wifiSsid, pass)) {
+      int hidden       = gConfig.cfg.wifiHidden ? 1 : 0;
+      if (WiFi.softAP(gConfig.cfg.wifiSsid, pass, 1, hidden, 4)) {
         delay(80);
         if (WiFi.getMode() == WIFI_AP) {
           wifiOk     = true;

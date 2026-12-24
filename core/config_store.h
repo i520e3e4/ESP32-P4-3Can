@@ -3,6 +3,23 @@
 #include <Preferences.h>
 #include "board_config.h"
 
+// Pre-sleep stock CAN frame snapshot for instant sub-millisecond override on cold boot
+struct CanSnapshotBlob {
+  uint32_t magic;
+  uint8_t  f331[8];
+  uint8_t  f331Dlc;
+  uint8_t  f3FD0[8];
+  uint8_t  f3FD0Valid;
+  uint8_t  f3FD1[8];
+  uint8_t  f3FD1Valid;
+  uint8_t  f294[8];
+  uint8_t  f294Valid;
+  uint8_t  f273[8];
+  uint8_t  f273Valid;
+};
+
+static constexpr uint32_t SNAPSHOT_MAGIC = 0x3343414EUL; // "3CAN"
+
 struct AppConfig {
   // Hardware & network
   uint8_t profile;
@@ -10,28 +27,30 @@ struct AppConfig {
   int8_t  canRx[BUS_COUNT];
   char    wifiSsid[33];
   char    wifiPass[33];
+  bool    wifiHidden;
 
-  // Autopilot & Highway (Tab 2)
+  // Driving & Lane Assist
   bool    nagKiller;
   bool    autoBlinker;
   bool    continuousAp;
   bool    dmsSuppress;
-  uint8_t apTierMode;      // 0: Stock, 1: TLSSC, 2: EAP (2+2), 3: FSD (3+3)
+  uint8_t apTierMode;      // 0: Stock, 1: Traffic Light, 2: 2+2 Nav, 3: 3+3 Full
+  bool    fastBootRestore; // Restore pre-sleep CAN snapshot immediately on wake-up
   bool    fsdViz;
   bool    fsdVizPauseOnAp;
   bool    summon85m;
 
-  // Cabin, Thermal & Powertrain (Tab 1)
+  // Cabin, Thermal & Powertrain
   int8_t  wheelHeat;       // -1: Stock, 0: Off, 1: Auto, 2: Lvl1, 3: Lvl2
   int8_t  seatHeat[5];     // FL, FR, RL, RC, RR: -1: Stock, 0..3: Off..Lvl3
   bool    heatConfigUnlock;
-  bool    battPreheat;     // Runtime only (always resets to false on power-up)
+  bool    battPreheat;     // Runtime only (resets to false on power-up)
   uint8_t battTargetC;     // 25..45 degC
   int8_t  pedalMode;       // -1: Stock, 0: Chill, 1: Standard, 2: Sport
   bool    apAutoChill;
-  uint8_t brakeStrobeMode; // 0: Off, 1: Emergency Hard Brake, 2: Early Warning
+  uint8_t brakeStrobeMode; // 0: Off, 1: Hard Brake, 2: Sensitive
 
-  // Custom footer / project label
+  // Custom footer label
   char    aboutText[65];
 
   void setDefaults() {
@@ -42,12 +61,14 @@ struct AppConfig {
     }
     strlcpy(wifiSsid, "ESP32-P4-3CAN", sizeof(wifiSsid));
     strlcpy(wifiPass, "12345678", sizeof(wifiPass));
+    wifiHidden = false;
 
     nagKiller       = false;
     autoBlinker     = false;
     continuousAp    = false;
     dmsSuppress     = false;
     apTierMode      = 0;
+    fastBootRestore = true;
     fsdViz          = false;
     fsdVizPauseOnAp = true;
     summon85m       = false;
@@ -67,10 +88,13 @@ struct AppConfig {
 
 class ConfigStore {
 public:
-  AppConfig cfg;
+  AppConfig       cfg;
+  CanSnapshotBlob savedSnap = {};
 
   void begin() {
     cfg.setDefaults();
+    memset(&savedSnap, 0, sizeof(savedSnap));
+
     Preferences p;
     if (!p.begin("p4_3can", true)) return;
 
@@ -88,12 +112,14 @@ public:
     String pass = p.getString("pass", cfg.wifiPass);
     if (ssid.length() > 0) strlcpy(cfg.wifiSsid, ssid.c_str(), sizeof(cfg.wifiSsid));
     if (pass.length() >= 8 || pass.length() == 0) strlcpy(cfg.wifiPass, pass.c_str(), sizeof(cfg.wifiPass));
+    cfg.wifiHidden = p.getBool("wf_hid", cfg.wifiHidden);
 
     cfg.nagKiller       = p.getBool("nag", cfg.nagKiller);
     cfg.autoBlinker     = p.getBool("blinker", cfg.autoBlinker);
     cfg.continuousAp    = p.getBool("cont_ap", cfg.continuousAp);
     cfg.dmsSuppress     = p.getBool("dms_off", cfg.dmsSuppress);
     cfg.apTierMode      = p.getUChar("ap_tier", cfg.apTierMode);
+    cfg.fastBootRestore = p.getBool("fb_rst", cfg.fastBootRestore);
     cfg.fsdViz          = p.getBool("fsd_viz", cfg.fsdViz);
     cfg.fsdVizPauseOnAp = p.getBool("viz_pau", cfg.fsdVizPauseOnAp);
     cfg.summon85m       = p.getBool("sum85", cfg.summon85m);
@@ -105,7 +131,7 @@ public:
       cfg.seatHeat[i] = p.getChar(key, cfg.seatHeat[i]);
     }
     cfg.heatConfigUnlock = p.getBool("ht_unl", cfg.heatConfigUnlock);
-    cfg.battPreheat      = false; // Never auto-enable battery heater across power cycles
+    cfg.battPreheat      = false;
     cfg.battTargetC      = constrain(p.getUChar("bat_t", 35), 25, 45);
     cfg.pedalMode        = p.getChar("pedal", cfg.pedalMode);
     cfg.apAutoChill      = p.getBool("ap_chl", cfg.apAutoChill);
@@ -114,7 +140,42 @@ public:
     String about = p.getString("about", cfg.aboutText);
     if (about.length() > 0) strlcpy(cfg.aboutText, about.c_str(), sizeof(cfg.aboutText));
 
+    if (p.getBytesLength("snap_v1") == sizeof(CanSnapshotBlob)) {
+      CanSnapshotBlob tmp = {};
+      p.getBytes("snap_v1", &tmp, sizeof(CanSnapshotBlob));
+      if (tmp.magic == SNAPSHOT_MAGIC) {
+        savedSnap = tmp;
+      }
+    }
+
     p.end();
+  }
+
+  bool hasValidSnapshot() const {
+    return savedSnap.magic == SNAPSHOT_MAGIC &&
+           (savedSnap.f331Dlc >= 6 || savedSnap.f3FD0Valid || savedSnap.f3FD1Valid);
+  }
+
+  // Persist snapshot only when content actually differs from NVS copy (prevents flash wear)
+  bool saveSnapshotIfChanged(const CanSnapshotBlob& nextSnap) {
+    if (nextSnap.magic != SNAPSHOT_MAGIC) return false;
+    if (memcmp(&nextSnap, &savedSnap, sizeof(CanSnapshotBlob)) == 0) return false;
+
+    Preferences p;
+    if (!p.begin("p4_3can", false)) return false;
+    p.putBytes("snap_v1", &nextSnap, sizeof(CanSnapshotBlob));
+    p.end();
+    savedSnap = nextSnap;
+    return true;
+  }
+
+  void clearSnapshot() {
+    memset(&savedSnap, 0, sizeof(savedSnap));
+    Preferences p;
+    if (p.begin("p4_3can", false)) {
+      p.remove("snap_v1");
+      p.end();
+    }
   }
 
   void save() {
@@ -131,12 +192,14 @@ public:
 
     p.putString("ssid", cfg.wifiSsid);
     p.putString("pass", cfg.wifiPass);
+    p.putBool("wf_hid", cfg.wifiHidden);
 
     p.putBool("nag", cfg.nagKiller);
     p.putBool("blinker", cfg.autoBlinker);
     p.putBool("cont_ap", cfg.continuousAp);
     p.putBool("dms_off", cfg.dmsSuppress);
     p.putUChar("ap_tier", cfg.apTierMode);
+    p.putBool("fb_rst", cfg.fastBootRestore);
     p.putBool("fsd_viz", cfg.fsdViz);
     p.putBool("viz_pau", cfg.fsdVizPauseOnAp);
     p.putBool("sum85", cfg.summon85m);
@@ -163,6 +226,7 @@ public:
       p.clear();
       p.end();
     }
+    memset(&savedSnap, 0, sizeof(savedSnap));
     cfg.setDefaults();
   }
 };
