@@ -63,7 +63,13 @@ def compile_variant(name: str, chip_variant: str, extra_props: list[str], fullfl
 
     dst_full = DIST / f"ESP32-P4-3Can-v{ver}-{name}.FULLFLASH.merged.bin"
     if merged_bin.exists():
-        shutil.copy2(merged_bin, dst_full)
+        raw = merged_bin.read_bytes()
+        # Trim trailing 0xFF padding (aligned to 4KB flash sector) for fast single-file 0x0 flashing
+        end = len(raw)
+        while end > 0 and raw[end - 1] == 0xFF:
+            end -= 1
+        aligned_end = ((end + 4095) // 4096) * 4096
+        dst_full.write_bytes(raw[:aligned_end] if aligned_end < len(raw) else raw)
         print(f" -> FULLFLASH: {dst_full} ({dst_full.stat().st_size} bytes)")
 
     if not fullflash_only and ota_bin.exists():
