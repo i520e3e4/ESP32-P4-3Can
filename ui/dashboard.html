@@ -604,6 +604,27 @@ html, body {
   transition: width .15s;
 }
 
+/* Thermal Schematic & Telemetry Cards */
+.thm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.thm-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 13px 14px;
+}
+.thm-k { font-size: 11.5px; color: var(--txt-2); font-weight: 500; }
+.thm-v { font-size: 20px; font-weight: 700; color: var(--txt-1); margin-top: 4px; letter-spacing: -0.3px; }
+.thm-s { font-size: 11px; color: var(--txt-3); margin-top: 3px; }
+.cool-flow {
+  stroke-dasharray: 6 6;
+  animation: apStream 1.1s linear infinite;
+}
+
 .toast {
   position: fixed;
   bottom: calc(26px + env(safe-area-inset-bottom));
@@ -971,6 +992,17 @@ html, body {
         <div class="m-body">
           <div class="m-title">温度与座椅加热</div>
           <div class="m-sub" id="subClimate">点入车辆内饰图控制方向盘与五座加热</div>
+        </div>
+        <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+      </div>
+
+      <div class="menu-row" onclick="openView('thermal')">
+        <div class="m-ico">
+          <svg viewBox="0 0 24 24"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+        </div>
+        <div class="m-body">
+          <div class="m-title">热管理与芯片温度</div>
+          <div class="m-sub" id="subThermal">主机 CPU / PCB 温度 · 热泵液冷回路图</div>
         </div>
         <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
       </div>
@@ -1582,6 +1614,106 @@ html, body {
 </section>
 
 
+<!-- ==================== SECONDARY VIEW: 热管理与芯片温度 ==================== -->
+<section id="view-thermal" class="subview">
+  <div class="sub-inner">
+    <div class="sub-nav">
+      <button class="back-btn" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
+      <span class="sub-title">热管理与芯片温度</span>
+      <span id="thmAmbTop" style="font-size:11.5px;color:var(--txt-2)">车外 --°C</span>
+    </div>
+
+    <div class="sub-content">
+      <div class="sec-label">热管理系统实时回路示意图</div>
+      <div class="card-block" style="padding:12px">
+        <svg viewBox="0 0 360 300" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg">
+          <!-- Subtle vehicle chassis blueprint frame -->
+          <rect x="12" y="10" width="336" height="280" rx="18" fill="#101217" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+
+          <!-- Coolant Pipes: Radiator <-> Supermanifold (Octovalve) -->
+          <path id="pipeRad" d="M180 54 L180 108" fill="none" stroke="#38bdf8" stroke-width="3" opacity="0.65"/>
+          <!-- Coolant Pipes: Supermanifold <-> Battery Pack (Green/Amber) -->
+          <path id="pipeBat" d="M138 134 L72 134 L72 186" fill="none" stroke="#22c55e" stroke-width="3" opacity="0.75"/>
+          <!-- Coolant Pipes: Supermanifold <-> Cabin HVAC (Blue/Purple) -->
+          <path id="pipeCab" d="M222 134 L288 134 L288 186" fill="none" stroke="#818cf8" stroke-width="3" opacity="0.75"/>
+          <!-- Coolant Pipes: Supermanifold <-> Powertrain / Rear Drive Unit (Cyan) -->
+          <path id="pipePt" d="M180 164 L180 228" fill="none" stroke="#3e6ae1" stroke-width="3" opacity="0.8"/>
+
+          <!-- Front Radiator & Fan -->
+          <rect x="96" y="22" width="168" height="34" rx="9" fill="#181c24" stroke="rgba(255,255,255,0.14)" stroke-width="1.2"/>
+          <text x="180" y="37" text-anchor="middle" font-size="11" font-weight="700" fill="#e2e8f0">前部散热器 &amp; 主动格栅</text>
+          <text id="svgAmbTxt" x="180" y="50" text-anchor="middle" font-size="10" fill="#8e939e">环境温度 --.-°C</text>
+
+          <!-- Center Octovalve / Supermanifold Hub -->
+          <rect x="122" y="108" width="116" height="56" rx="12" fill="#1c212c" stroke="#3e6ae1" stroke-width="1.5"/>
+          <text x="180" y="127" text-anchor="middle" font-size="11.5" font-weight="700" fill="#f5f6f8">八通阀集流器</text>
+          <text id="svgMcuTxt" x="180" y="143" text-anchor="middle" font-size="10" font-weight="600" fill="#60a5fa">娱乐主机 --°C</text>
+          <text id="svgApTxt" x="180" y="156" text-anchor="middle" font-size="10" fill="#8e939e">智驾芯片 --°C</text>
+
+          <!-- Left: HV Battery Pack Loop -->
+          <rect x="24" y="186" width="114" height="84" rx="12" fill="#161b22" stroke="rgba(34,197,94,0.45)" stroke-width="1.3"/>
+          <text x="81" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#f5f6f8">动力电池包</text>
+          <text id="svgBatTemp" x="81" y="226" text-anchor="middle" font-size="16" font-weight="700" fill="#4ade80">--.-°C</text>
+          <text id="svgBatIn" x="81" y="244" text-anchor="middle" font-size="9.8" fill="#8e939e">进水口 --.-°C</text>
+          <text id="svgBatFlw" x="81" y="259" text-anchor="middle" font-size="9.8" fill="#4ade80">水泵 --.- LPM</text>
+
+          <!-- Bottom Center: Rear Drive Unit & PCS -->
+          <rect x="146" y="226" width="68" height="44" rx="10" fill="#161b22" stroke="rgba(62,106,225,0.5)" stroke-width="1.3"/>
+          <text x="180" y="243" text-anchor="middle" font-size="10.5" font-weight="700" fill="#f5f6f8">电驱回路</text>
+          <text id="svgPtTemp" x="180" y="258" text-anchor="middle" font-size="10" font-weight="600" fill="#60a5fa">--.-°C</text>
+
+          <!-- Right: Cabin HVAC Loop -->
+          <rect x="222" y="186" width="114" height="84" rx="12" fill="#161b22" stroke="rgba(129,140,248,0.45)" stroke-width="1.3"/>
+          <text x="279" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#f5f6f8">座舱空调</text>
+          <text id="svgCabTemp" x="279" y="226" text-anchor="middle" font-size="16" font-weight="700" fill="#a5b4fc">--.-°C</text>
+          <text id="svgEvapTxt" x="279" y="244" text-anchor="middle" font-size="9.8" fill="#8e939e">蒸发器 --.-°C</text>
+          <text id="svgBlowerTxt" x="279" y="259" text-anchor="middle" font-size="9.8" fill="#a5b4fc">鼓风机 0 RPM</text>
+        </svg>
+      </div>
+
+      <div class="sec-label">主机芯片与核心部件温度</div>
+      <div class="thm-grid">
+        <div class="thm-card">
+          <div class="thm-k">娱乐主机 CPU (0x353)</div>
+          <div class="thm-v" id="cardMcuCpu">--°C</div>
+          <div class="thm-s" id="cardMcuPcb">主板 PCB: --°C</div>
+        </div>
+
+        <div class="thm-card">
+          <div class="thm-k">辅助驾驶主机 (0x5E9/499)</div>
+          <div class="thm-v" id="cardApSoc">--°C</div>
+          <div class="thm-s" id="cardApSub">等待底盘诊断广播</div>
+        </div>
+
+        <div class="thm-card">
+          <div class="thm-k">高压电池包 (0x332)</div>
+          <div class="thm-v" id="cardBatAvg">--.-°C</div>
+          <div class="thm-s" id="cardBatMinMax">最低 -- / 最高 --°C</div>
+        </div>
+
+        <div class="thm-card">
+          <div class="thm-k">后驱油温 &amp; 流量 (0x395)</div>
+          <div class="thm-v" id="cardOilT">--°C</div>
+          <div class="thm-s" id="cardOilFlw">油泵流量 --.- LPM</div>
+        </div>
+
+        <div class="thm-card">
+          <div class="thm-k">电池 / 电驱水泵 (0x241)</div>
+          <div class="thm-v" id="cardPumpFlw">-- / --</div>
+          <div class="thm-s">单位：LPM (升/分钟)</div>
+        </div>
+
+        <div class="thm-card">
+          <div class="thm-k">PCS DCDC 温度 (0x2A4)</div>
+          <div class="thm-v" id="cardPcsT">--.-°C</div>
+          <div class="thm-s" id="cardPtInlet">电驱进水: --.-°C</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
 <!-- Custom Glass Confirmation Modal -->
 <div id="modalMask" class="modal-mask">
   <div class="modal-box">
@@ -1608,6 +1740,12 @@ const MOCK_STATE = {
   turn: 0, trq: 0.0, brk: 0, strobe: 0,
   bValid: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   wDuty: 0, wOn: 0, wAct: 0, sAct: [0,0,0,0,0], effPedal: -1, stkPedal: 1,
+  thm: {
+    mcuOk: 1, mcuCpu: 55, mcuPcb: 53, apOk: 1, apSoc: 58,
+    coolOk: 1, batIn: 32.5, ptIn: 38.0, amb: 18.5, batFlw: 12.4, ptFlw: 12.4,
+    cabOk: 1, cabT: 22.0, evapT: 16.5, rpm: 1475, evapW: 0,
+    oilOk: 1, oilT: 44, oilFlw: 9.1, pcsOk: 1, pcsT: 39.2
+  },
   bus: [
     {name:"BODY", port:1, txPin:20, rxPin:21, rx:18420, tx:64, blk:0, fresh:1, age:12, off:0, ok:1},
     {name:"CHASSIS", port:2, txPin:22, rxPin:23, rx:14210, tx:128, blk:0, fresh:1, age:18, off:0, ok:1},
@@ -2140,6 +2278,14 @@ function render(d) {
   }
   document.getElementById('subClimate').textContent = climParts.length ? climParts.join(' · ') : '点入车辆内饰图独立控制方向盘与五座';
 
+  const th = d.thm || {};
+  const thParts = [];
+  if (th.mcuOk) thParts.push('主机 ' + th.mcuCpu + '°C');
+  if (th.apOk)  thParts.push('智驾 ' + th.apSoc + '°C');
+  if (th.cabOk) thParts.push('座舱 ' + th.cabT.toFixed(1) + '°C');
+  if (th.coolOk) thParts.push('电驱 ' + th.ptIn.toFixed(1) + '°C');
+  document.getElementById('subThermal').textContent = thParts.length ? thParts.join(' · ') : '娱乐主机 / 智驾芯片温度与热泵液冷图';
+
   const pedalMapTxt = {'-1':'原厂踏板','0':'舒适模式','1':'标准模式','2':'运动模式'};
   const drvParts = [pedalMapTxt[String(c.pedal)]];
   if (c.apChill) drvParts.push('智驾自动切舒适');
@@ -2317,6 +2463,36 @@ function render(d) {
       document.getElementById('rx' + i).value = c.rxPins[i];
     }
   }
+
+  // Secondary View: Thermal Management & Chip Temperatures
+  document.getElementById('thmAmbTop').textContent = th.coolOk ? ('车外 ' + th.amb.toFixed(1) + '°C') : '车外 --°C';
+  document.getElementById('svgAmbTxt').textContent = th.coolOk ? ('环境温度 ' + th.amb.toFixed(1) + '°C') : '环境温度 --.-°C';
+  document.getElementById('svgMcuTxt').textContent = th.mcuOk ? ('娱乐主机 ' + th.mcuCpu + '°C') : '娱乐主机 --°C';
+  document.getElementById('svgApTxt').textContent  = th.apOk  ? ('智驾芯片 ' + th.apSoc + '°C') : '智驾芯片 --°C';
+  document.getElementById('svgBatTemp').textContent = d.bValid ? (d.bTemp.toFixed(1) + '°C') : '--.-°C';
+  document.getElementById('svgBatIn').textContent   = th.coolOk ? ('进水口 ' + th.batIn.toFixed(1) + '°C') : '进水口 --.-°C';
+  document.getElementById('svgBatFlw').textContent  = th.coolOk ? ('水泵 ' + th.batFlw.toFixed(1) + ' LPM') : '水泵 --.- LPM';
+  document.getElementById('svgPtTemp').textContent  = th.coolOk ? (th.ptIn.toFixed(1) + '°C') : '--.-°C';
+  document.getElementById('svgCabTemp').textContent = th.cabOk ? (th.cabT.toFixed(1) + '°C') : '--.-°C';
+  document.getElementById('svgEvapTxt').textContent = th.cabOk ? ('蒸发器 ' + th.evapT.toFixed(1) + '°C') : '蒸发器 --.-°C';
+  document.getElementById('svgBlowerTxt').textContent = '鼓风机 ' + (th.rpm || 0) + ' RPM';
+
+  document.getElementById('pipeBat').setAttribute('class', (th.coolOk && th.batFlw > 0.2) ? 'cool-flow' : '');
+  document.getElementById('pipePt').setAttribute('class',  (th.coolOk && th.ptFlw > 0.2)  ? 'cool-flow' : '');
+  document.getElementById('pipeCab').setAttribute('class', (th.rpm > 100) ? 'cool-flow' : '');
+  document.getElementById('pipeRad').setAttribute('class', (th.coolOk && (th.batFlw > 0.2 || th.ptFlw > 0.2)) ? 'cool-flow' : '');
+
+  document.getElementById('cardMcuCpu').textContent = th.mcuOk ? (th.mcuCpu + '°C') : '--°C';
+  document.getElementById('cardMcuPcb').textContent = th.mcuOk ? ('主板 PCB: ' + th.mcuPcb + '°C') : '等待 0x353 报文';
+  document.getElementById('cardApSoc').textContent  = th.apOk  ? (th.apSoc + '°C')  : '--°C';
+  document.getElementById('cardApSub').textContent  = th.apOk  ? '核心 / 传感器实时温度' : '该车型未广播诊断温度帧';
+  document.getElementById('cardBatAvg').textContent = d.bValid ? (d.bTemp.toFixed(1) + '°C') : '--.-°C';
+  document.getElementById('cardBatMinMax').textContent = d.bValid ? ('最低 ' + d.bMin.toFixed(1) + ' / 最高 ' + d.bMax.toFixed(1) + '°C') : '等待 BMS 报文';
+  document.getElementById('cardOilT').textContent   = th.oilOk ? (th.oilT + '°C') : '--°C';
+  document.getElementById('cardOilFlw').textContent = th.oilOk ? ('油泵流量 ' + th.oilFlw.toFixed(1) + ' LPM') : '等待 0x395 报文';
+  document.getElementById('cardPumpFlw').textContent = th.coolOk ? (th.batFlw.toFixed(1) + ' / ' + th.ptFlw.toFixed(1)) : '-- / --';
+  document.getElementById('cardPcsT').textContent   = th.pcsOk ? (th.pcsT.toFixed(1) + '°C') : '--.-°C';
+  document.getElementById('cardPtInlet').textContent = th.coolOk ? ('电驱进水: ' + th.ptIn.toFixed(1) + '°C') : '电驱进水: --.-°C';
 }
 
 async function fetchState() {

@@ -55,6 +55,29 @@ public:
   uint8_t  actualSeatLvl[5] = {0}; // FL, FR, RL, RC, RR (0..3)
   uint8_t  stockPedalMap  = 0;     // 0=Chill, 1=Standard/Sport, 2=Performance
 
+  // Thermal management & compute unit chip temperatures
+  bool     mcuTempValid   = false;
+  int16_t  mcuCpuTempC    = 0;     // 0x353 UI_cpuTemperature
+  int16_t  mcuPcbTempC    = 0;     // 0x353 UI_pcbTemperature
+  bool     apTempValid    = false;
+  int16_t  apSocTempC     = 0;     // 0x5E9 m171 / 0x499 fallback
+  bool     coolantValid   = false;
+  float    batInletTempC  = 0.0f;  // 0x321 VCFRONT_tempCoolantBatInlet
+  float    ptInletTempC   = 0.0f;  // 0x321 VCFRONT_tempCoolantPTInlet
+  float    ambientTempC   = 0.0f;  // 0x321 VCFRONT_tempAmbientFiltered
+  float    batFlowLpm     = 0.0f;  // 0x241 VCFRONT_coolantFlowBatActual
+  float    ptFlowLpm      = 0.0f;  // 0x241 VCFRONT_coolantFlowPTActual
+  bool     cabinTempValid = false;
+  float    cabinTempC     = 0.0f;  // 0x243 m0 VCRIGHT_hvacCabinTempEst
+  float    evapTempC      = 0.0f;  // 0x20C VCRIGHT_tempEvaporator
+  uint16_t blowerRpm      = 0;     // 0x20C VCRIGHT_hvacBlowerSpeedRPMReq
+  uint16_t evapWatts      = 0;     // 0x20C VCRIGHT_wattsDemandEvap
+  bool     rearOilValid   = false;
+  int16_t  rearOilTempC   = 0;     // 0x395 DIR_oilPumpFluidT
+  float    rearOilFlowLpm = 0.0f;  // 0x395 DIR_oilPumpFlowActual
+  bool     pcsTempValid   = false;
+  float    pcsDcdcTempC   = 0.0f;  // 0x2A4 PCS_dcdcTemp
+
   // Per-role bus telemetry
   BusTelemetry bus[BUS_COUNT];
 
@@ -355,15 +378,121 @@ public:
         break;
       }
 
-      case 0x243: { // VCRIGHT_hvacStatus (8B, BODY) - real seat & wheel level
+      case 0x243: { // VCRIGHT_hvacStatus (8B, BODY) - real seat & wheel level + cabin temp
         if (dlc == 8 && role == BUS_BODY) {
           uint8_t mux = d[0] & 0x07U;
-          if (mux == 3) {
+          if (mux == 0) {
+            if (CanCodec::getBitsLE(d, 26, 1) == 1) {
+              uint32_t rawCab = CanCodec::getBitsLE(d, 30, 11);
+              if (rawCab < 2040) {
+                cabinTempC     = rawCab * 0.1f - 40.0f;
+                cabinTempValid = true;
+              }
+            }
+          } else if (mux == 3) {
             uint8_t wl = d[3] & 0x03U;
             actualWheelLvl = (wl == 3) ? 2 : (wl == 1 ? 1 : 0);
             actualSeatLvl[1] = (d[0] >> 4) & 0x03U; // FR
           } else if (mux == 4) {
             actualSeatLvl[0] = (d[2] >> 2) & 0x03U; // FL
+          }
+        }
+        break;
+      }
+
+      case 0x353: { // UI_status (8B, CHASSIS/BODY) - MCU CPU & PCB temperature
+        if (dlc == 8) {
+          int32_t pcb = CanCodec::getSignedBitsLE(d, 48, 8) + 40;
+          int32_t cpu = CanCodec::getSignedBitsLE(d, 56, 8) + 40;
+          if (cpu > -30 && cpu < 130 && pcb > -30 && pcb < 130) {
+            mcuCpuTempC  = static_cast<int16_t>(cpu);
+            mcuPcbTempC  = static_cast<int16_t>(pcb);
+            mcuTempValid = true;
+          }
+        }
+        break;
+      }
+
+      case 0x321: { // VCFRONT_sensors (8B, BODY/CHASSIS) - Coolant inlet & ambient temps
+        if (dlc == 8) {
+          uint32_t rawBat = CanCodec::getBitsLE(d, 0, 10);
+          uint32_t rawPt  = CanCodec::getBitsLE(d, 10, 11);
+          uint8_t  rawAmb = d[5];
+          if (rawBat < 1020 && rawPt < 2040) {
+            batInletTempC = rawBat * 0.125f - 40.0f;
+            ptInletTempC  = rawPt * 0.125f - 40.0f;
+            if (rawAmb != 0xFF) ambientTempC = rawAmb * 0.5f - 40.0f;
+            coolantValid  = true;
+          }
+        }
+        break;
+      }
+
+      case 0x241: { // VCFRONT_coolant (7B, BODY) - Battery & powertrain coolant pump flow (LPM)
+        if (dlc >= 7 && role == BUS_BODY) {
+          uint32_t bFlow = CanCodec::getBitsLE(d, 0, 9);
+          uint32_t pFlow = CanCodec::getBitsLE(d, 22, 9);
+          if (bFlow <= 450) batFlowLpm = bFlow * 0.1f;
+          if (pFlow <= 450) ptFlowLpm  = pFlow * 0.1f;
+        }
+        break;
+      }
+
+      case 0x20C: { // VCRIGHT_hvacRequest (8B, BODY) - Evaporator temp, power, blower RPM
+        if (dlc == 8 && role == BUS_BODY) {
+          uint32_t wReq = CanCodec::getBitsLE(d, 0, 11);
+          uint32_t evap = CanCodec::getBitsLE(d, 13, 11);
+          uint32_t rpm  = CanCodec::getBitsLE(d, 32, 10);
+          if (wReq <= 2000) evapWatts = static_cast<uint16_t>(wReq * 5U);
+          if (evap < 2040)  evapTempC = evap * 0.1f - 40.0f;
+          if (rpm <= 1020)  blowerRpm = static_cast<uint16_t>(rpm * 5U);
+        }
+        break;
+      }
+
+      case 0x395: { // DIR_oilPump (8B, BODY/PARTY) - Rear drive unit oil temp & flow
+        if (dlc >= 4 && d[3] != 0xFF) {
+          rearOilTempC   = static_cast<int16_t>(d[3]) - 40;
+          rearOilFlowLpm = d[2] * 0.1f;
+          rearOilValid   = true;
+        }
+        break;
+      }
+
+      case 0x2A4: { // PCS_thermalStatus (8B, BODY) - PCS DCDC temp
+        if (dlc == 8 && role == BUS_BODY) {
+          int32_t rawDc = CanCodec::getSignedBitsLE(d, 33, 11);
+          if (rawDc > -1000 && rawDc < 1000) {
+            pcsDcdcTempC = rawDc * 0.1f + 40.0f;
+            pcsTempValid = true;
+          }
+        }
+        break;
+      }
+
+      case 0x5E9: { // APP_alertLog (8B, CHASSIS) - AP computer chip temps (mux 171)
+        if (dlc >= 6 && role == BUS_CHASSIS) {
+          uint16_t alertId = CanCodec::getBitsLE(d, 0, 14);
+          if (alertId == 171) {
+            int16_t tA = static_cast<int16_t>(d[2]) - 128;
+            int16_t tB = static_cast<int16_t>(d[3]) - 128;
+            int16_t tP = static_cast<int16_t>(d[4]) - 128;
+            int16_t mx = max(tA, max(tB, tP));
+            if (mx > -30 && mx < 130) {
+              apSocTempC  = mx;
+              apTempValid = true;
+            }
+          }
+        }
+        break;
+      }
+
+      case 0x499: { // APP_cameraTemperatures (8B, CHASSIS) - fallback if 0x5E9 m171 not active
+        if (dlc >= 5 && role == BUS_CHASSIS && !apTempValid) {
+          int16_t tCam = static_cast<int16_t>(d[3]) - 60;
+          if (tCam > -30 && tCam < 120) {
+            apSocTempC  = tCam;
+            apTempValid = true;
           }
         }
         break;

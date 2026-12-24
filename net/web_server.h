@@ -101,6 +101,31 @@ private:
     j += "\"effPedal\":" + String(gFeatures.driveAux.effectivePedalTarget()) + ",";
     j += "\"stkPedal\":" + String(gState.stockPedalMap) + ",";
 
+    // Thermal loop & compute unit chip temperatures
+    j += "\"thm\":{";
+    j += "\"mcuOk\":" + String(gState.mcuTempValid ? 1 : 0) + ",";
+    j += "\"mcuCpu\":" + String(gState.mcuCpuTempC) + ",";
+    j += "\"mcuPcb\":" + String(gState.mcuPcbTempC) + ",";
+    j += "\"apOk\":" + String(gState.apTempValid ? 1 : 0) + ",";
+    j += "\"apSoc\":" + String(gState.apSocTempC) + ",";
+    j += "\"coolOk\":" + String(gState.coolantValid ? 1 : 0) + ",";
+    j += "\"batIn\":" + String(gState.batInletTempC, 1) + ",";
+    j += "\"ptIn\":" + String(gState.ptInletTempC, 1) + ",";
+    j += "\"amb\":" + String(gState.ambientTempC, 1) + ",";
+    j += "\"batFlw\":" + String(gState.batFlowLpm, 1) + ",";
+    j += "\"ptFlw\":" + String(gState.ptFlowLpm, 1) + ",";
+    j += "\"cabOk\":" + String(gState.cabinTempValid ? 1 : 0) + ",";
+    j += "\"cabT\":" + String(gState.cabinTempC, 1) + ",";
+    j += "\"evapT\":" + String(gState.evapTempC, 1) + ",";
+    j += "\"rpm\":" + String(gState.blowerRpm) + ",";
+    j += "\"evapW\":" + String(gState.evapWatts) + ",";
+    j += "\"oilOk\":" + String(gState.rearOilValid ? 1 : 0) + ",";
+    j += "\"oilT\":" + String(gState.rearOilTempC) + ",";
+    j += "\"oilFlw\":" + String(gState.rearOilFlowLpm, 1) + ",";
+    j += "\"pcsOk\":" + String(gState.pcsTempValid ? 1 : 0) + ",";
+    j += "\"pcsT\":" + String(gState.pcsDcdcTempC, 1);
+    j += "},";
+
     // 3 CAN role statuses (BODY=0, CHASSIS=1, PARTY=2)
     j += "\"bus\":[";
     for (uint8_t r = 0; r < BUS_COUNT; ++r) {
