@@ -103,7 +103,7 @@ public:
   }
 
   bool isPark() const {
-    return gear == 1 && speedKph < 0.5f;
+    return (gear == 1 || gear == 0) && speedKph < 0.5f;
   }
 
   const char* gearLabel() const {
@@ -112,7 +112,7 @@ public:
       case 2: return "R";
       case 3: return "N";
       case 4: return "D";
-      default: return "--";
+      default: return (speedKph < 0.5f && (bus[BUS_BODY].rxFrames > 0 || bus[BUS_CHASSIS].rxFrames > 0)) ? "P" : "--";
     }
   }
 
@@ -204,7 +204,12 @@ public:
       case 0x118: { // DI_systemStatus (8B)
         if (dlc >= 8) {
           uint8_t g = CanCodec::getBitsLE(d, 21, 3);
-          if (g >= 1 && g <= 4) gear = g;
+          if (g >= 1 && g <= 4) {
+            gear = g;
+          } else if ((g == 0 || g == 7) && speedKph < 0.5f) {
+            // Drive inverter reports SNA (7) when parked & idle
+            gear = 1;
+          }
           uint8_t brk = CanCodec::getBitsLE(d, 19, 2);
           if (brk <= 1) brakeApplied = (brk == 1);
           int32_t accRaw = CanCodec::getSignedBitsLE(d, 52, 12);

@@ -74,7 +74,7 @@ struct AppConfig {
 
     wheelHeat = -1;
     for (int i = 0; i < 5; ++i) seatHeat[i] = -1;
-    heatConfigUnlock = true;
+    heatConfigUnlock = false;
     battPreheat      = false;
     battTargetC      = 35;
     pedalMode        = -1;

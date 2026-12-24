@@ -215,11 +215,21 @@ private:
     if (has("blinker"))  { c.autoBlinker     = (val("blinker") != 0);  saveNeeded = true; }
     if (has("contAp"))   { c.continuousAp    = (val("contAp") != 0);   saveNeeded = true; }
     if (has("dmsOff"))   { c.dmsSuppress     = (val("dmsOff") != 0);   saveNeeded = true; pushAp = true; }
-    if (has("apTier"))   { c.apTierMode      = constrain(val("apTier"), 0, 3); saveNeeded = true; pushAp = true; }
+    if (has("apTier"))   {
+      c.apTierMode = constrain(val("apTier"), 0, 3);
+      if (c.apTierMode < 2) c.summon85m = false;
+      saveNeeded = true;
+      pushAp = true;
+    }
     if (has("fbRst"))    { c.fastBootRestore = (val("fbRst") != 0);    saveNeeded = true; }
     if (has("fsdViz"))   { c.fsdViz          = (val("fsdViz") != 0);   saveNeeded = true; pushAp = true; }
     if (has("vizPause")) { c.fsdVizPauseOnAp = (val("vizPause") != 0); saveNeeded = true; pushAp = true; }
-    if (has("sum85"))    { c.summon85m       = (val("sum85") != 0);    saveNeeded = true; pushAp = true; }
+    if (has("sum85"))    {
+      bool req = (val("sum85") != 0);
+      c.summon85m = (req && c.apTierMode >= 2);
+      saveNeeded = true;
+      pushAp = true;
+    }
 
     if (has("wHeat"))    { c.wheelHeat = constrain(val("wHeat"), -1, 3); saveNeeded = true; pushHeat = true; }
     for (int i = 0; i < 5; ++i) {

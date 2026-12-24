@@ -1023,8 +1023,19 @@ html, body {
           <svg viewBox="0 0 24 24"><path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/><path d="M7.5 7.5a6.4 6.4 0 0 1 9 0M4.5 4.5a10.6 10.6 0 0 1 15 0"/><path d="M7.5 16.5a6.4 6.4 0 0 0 9 0"/></svg>
         </div>
         <div class="m-body">
-          <div class="m-title">召唤距离与服务模式</div>
-          <div class="m-sub" id="subSummon">±85m 远距召唤解锁 · P 挡服务模式</div>
+          <div class="m-title">召唤距离解锁</div>
+          <div class="m-sub" id="subSummon">±85m 远距召唤限制解除</div>
+        </div>
+        <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+      </div>
+
+      <div class="menu-row" onclick="askServiceMode()">
+        <div class="m-ico">
+          <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        </div>
+        <div class="m-body">
+          <div class="m-title">进入维护模式</div>
+          <div class="m-sub" id="subSvcMode">P 挡驻车静止时点击进入</div>
         </div>
         <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
       </div>
@@ -1297,7 +1308,7 @@ html, body {
 
       <div class="climate-dock">
         <div class="climate-actions">
-          <button class="t-btn warm" onclick="apiSet({preset:'max_heat'}, '已开启全车最高温')">全车最高温</button>
+          <button id="btnMaxHeat" class="t-btn" onclick="apiSet({preset:'max_heat'}, '已开启全车最高温')">全车最高温</button>
           <button class="t-btn" onclick="apiSet({preset:'all_stock'}, '已恢复原厂温控')">全部回原厂</button>
         </div>
         <div class="ctrl-row" style="padding:14px 2px 2px;border:none">
@@ -1381,12 +1392,12 @@ html, body {
 </section>
 
 
-<!-- ==================== SECONDARY VIEW: 召唤距离与服务模式 ==================== -->
+<!-- ==================== SECONDARY VIEW: 召唤距离解锁 ==================== -->
 <section id="view-summon" class="subview">
   <div class="sub-inner">
     <div class="sub-nav">
       <button class="back-btn" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
-      <span class="sub-title">召唤距离与服务模式</span>
+      <span class="sub-title">召唤距离解锁</span>
       <span></span>
     </div>
 
@@ -1396,22 +1407,10 @@ html, body {
         <div class="ctrl-row">
           <div>
             <div class="c-title">±85m 远距召唤解锁</div>
-            <div class="c-desc">解除欧标 ECE R79 对智能召唤约 12 米的距离上限限制（需配合 2+2 / 3+3 等级使用）</div>
+            <div class="c-desc" id="sum85Desc">解除欧标 ECE R79 对智能召唤约 12 米的距离上限限制（需先在「行车与变道辅助」开启 2+2 或 3+3 等级）</div>
           </div>
-          <button id="swSum85" class="tswitch" onclick="toggleBool('sum85', '±85m 远距召唤')"></button>
+          <button id="swSum85" class="tswitch" onclick="toggleSummon85()"></button>
         </div>
-      </div>
-
-      <div class="sec-label">诊断与维护</div>
-      <div class="card-block">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-          <div class="c-title">一键进入服务模式</div>
-          <span id="svcGearTag" class="bus-tag">需挂 P 挡</span>
-        </div>
-        <div class="c-desc" style="margin-bottom:14px">
-          向车身总线单次发送 0x284 维护模式请求，车机屏幕弹出维护边框后确认即可进入。仅在车辆挂入 P 挡静止时允许触发。
-        </div>
-        <button class="t-btn" style="width:100%" onclick="askServiceMode()">进入服务模式</button>
       </div>
     </div>
   </div>
@@ -1754,7 +1753,7 @@ const MOCK_STATE = {
   cfg: {
     profile: 0, skin: 1, nag: 1, blinker: 1, contAp: 1, dmsOff: 1, apTier: 2, fbRst: 1, snapOk: 1,
     fsdViz: 0, vizPause: 1, sum85: 1,
-    wHeat: -1, sHeat: [-1,-1,-1,-1,-1], htUnlock: 1, bPre: 0, bTgt: 35,
+    wHeat: -1, sHeat: [-1,-1,-1,-1,-1], htUnlock: 0, bPre: 0, bTgt: 35,
     pedal: -1, apChill: 1, brkMode: 1,
     txPins: [20,22,26], rxPins: [21,23,27],
     wfHide: 0, ssid: "ESP32-P4-3CAN"
@@ -1899,6 +1898,22 @@ function toggleBool(key, label) {
   apiSet({[key]: next}, label ? (label + (next ? '已开启' : '已关闭')) : '');
 }
 
+function toggleSummon85() {
+  if (!S) return;
+  if (!S.cfg.sum85 && S.cfg.apTier < 2) {
+    openModal(
+      '需先开启 2+2 或 3+3 等级',
+      '原厂未开通召唤功能时无法单独解锁 85 米距离。请先前往「行车与变道辅助 → 辅助等级覆盖」开启 2+2 导航级或 3+3 全阶。',
+      '去开启',
+      false,
+      () => openView('ap')
+    );
+    return;
+  }
+  const next = S.cfg.sum85 ? 0 : 1;
+  apiSet({sum85: next}, next ? '±85m 远距召唤已解锁' : '±85m 远距召唤已关闭');
+}
+
 function quickToggleLane() {
   if (!S) return;
   const next = (S.cfg.blinker || S.cfg.contAp) ? 0 : 1;
@@ -1944,7 +1959,7 @@ function setBrakeMode(mode) {
 }
 
 function askServiceMode() {
-  if (!S || S.gear !== 'P') {
+  if (!S || (S.gear !== 'P' && S.spd >= 0.5) || (S.gear !== 'P' && S.gear !== '--')) {
     showToast('安全限制：请先挂入 P 挡驻车后再操作');
     return;
   }
@@ -2295,7 +2310,9 @@ function render(d) {
   document.getElementById('subDrive').textContent = drvParts.join(' · ');
 
   document.getElementById('subSummon').textContent =
-    (c.sum85 ? '±85m 远距召唤已解锁' : '召唤距离原厂') + ' · ' + (d.gear === 'P' ? 'P 挡可进服务模式' : '行驶中锁定服务模式');
+    c.apTier < 2 ? '需先开启 2+2 或 3+3 等级' : (c.sum85 ? '±85m 远距召唤已解锁' : '已满足条件，点击解锁 ±85m');
+  document.getElementById('subSvcMode').textContent =
+    (d.gear === 'P' || d.spd < 0.5) ? '驻车已就绪 · 点击发送 0x284 进入' : '行驶中已锁定 · 需挂 P 挡可用';
 
   document.getElementById('subModel').textContent =
     '外观 ' + (skinNames[sk] || 'Y') + ' · ' + (archTitles[c.profile] || archTitles[0]);
@@ -2383,6 +2400,8 @@ function render(d) {
     document.getElementById('cTxtS' + i).setAttribute('fill', lvl > 0 ? '#f5f6f8' : '#8e939e');
   }
   setSw('swHtUnlock', c.htUnlock);
+  const allMaxHeat = (c.wHeat === 3) && c.sHeat.every(v => v === 3);
+  document.getElementById('btnMaxHeat').className = 't-btn' + (allMaxHeat ? ' warm' : '');
 
   // Secondary View: Drive & Battery
   const pOrder = [-1, 0, 1, 2];
@@ -2408,11 +2427,13 @@ function render(d) {
     b.className = 'seg-opt' + (c.brkMode === idx ? ' active' : '');
   });
 
-  // Secondary View: Summon & Service
-  setSw('swSum85', c.sum85);
-  const svcTag = document.getElementById('svcGearTag');
-  svcTag.textContent = (d.gear === 'P') ? 'P 挡就绪' : '需挂 P 挡';
-  svcTag.className = 'bus-tag' + (d.gear === 'P' ? ' live' : '');
+  // Secondary View: Summon
+  setSw('swSum85', c.sum85 && c.apTier >= 2);
+  const sw85 = document.getElementById('swSum85');
+  if (sw85) sw85.style.opacity = (c.apTier < 2) ? '0.45' : '1';
+  document.getElementById('sum85Desc').textContent = (c.apTier < 2)
+    ? '当前尚未开启 2+2 或 3+3 等级，无法勾选。请先在「行车与变道辅助 → 辅助等级覆盖」开启 2+2 或 3+3。'
+    : '解除欧标 ECE R79 对智能召唤约 12 米的距离上限限制。';
 
   // Promoted View 1: Model Selection (Skin + Hardware Architecture)
   document.querySelectorAll('#segCarSkin .seg-opt').forEach((b, idx) => {
