@@ -73,29 +73,8 @@ public:
       _strobeActive = false;
     }
 
-    // Service mode single-shot 6-frame burst (strictly in Park)
-    if (_svcBurstLeft > 0 && nowMs >= _nextSvcFrameMs) {
-      if (!gState.isPark() || !gState.f284_vehModes.valid) {
-        _svcBurstLeft = 0;
-        return;
-      }
-      _nextSvcFrameMs = nowMs + 50;
-      _svcBurstLeft--;
-
-      uint8_t out[8];
-      memcpy(out, gState.f284_vehModes.data, 8);
-      out[0] |= 0x08U; // bit 3:  UI_serviceMode = 1
-      out[4] |= 0x08U; // bit 35: UI_diagnosticsAllowed = 1
-      out[4] |= 0x80U; // bit 39: UI_signedCmdServiceMode = 1
-      uint8_t cnt = (CanCodec::getBitsLE(out, 52, 4) + 1U + (6U - _svcBurstLeft)) & 0x0FU;
-      CanCodec::setBitsLE(out, 52, 4, cnt);
-      CanCodec::signChecksumLastByte(0x284, out, 8);
-
-      if (gCan.sendFrame(BUS_BODY, 0x284, out, 8)) txSvcCount++;
-      if (gState.isRoleFresh(BUS_CHASSIS, nowMs)) {
-        gCan.sendFrame(BUS_CHASSIS, 0x284, out, 8);
-      }
-    }
+    // Service mode single-shot 0x339 (VCSEC_serviceDiagnosticRequest)
+    // Handled immediately inside triggerServiceMode()
   }
 
   bool triggerServiceMode(String& errMsg) {
@@ -103,13 +82,17 @@ public:
       errMsg = "安全限制：仅在 P 挡驻车静止时允许进入服务模式";
       return false;
     }
-    if (!gState.f284_vehModes.valid) {
-      errMsg = "尚未收到原车 0x284 状态帧，请确认车辆已唤醒且接线正常";
+    if (!gState.isRoleFresh(BUS_BODY, millis())) {
+      errMsg = "车身总线 (BODY) 尚未就绪，请确认车辆已唤醒且接线正常";
       return false;
     }
-    _svcBurstLeft   = 6;
-    _nextSvcFrameMs = 0;
-    return true;
+    uint8_t out[8] = {0, 0, 0, 0, 0, 0x80, 0, 0};
+    if (gCan.sendFrame(BUS_BODY, 0x339, out, 8)) {
+      txSvcCount++;
+      return true;
+    }
+    errMsg = "服务模式报文发送失败，请检查 BODY 总线接线";
+    return false;
   }
 
   bool isStrobeActive() const { return _strobeActive; }
@@ -117,6 +100,4 @@ public:
 private:
   bool     _strobeActive   = false;
   uint32_t _strobeUntilMs  = 0;
-  uint8_t  _svcBurstLeft   = 0;
-  uint32_t _nextSvcFrameMs = 0;
 };

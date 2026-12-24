@@ -403,7 +403,13 @@ private:
 
   void handleOtaDone() {
     if (_otaOk) {
-      _srv.send(200, "application/json; charset=utf-8", "{\"ok\":true,\"msg\":\"升级成功，正在重启...\"}");
+      bool wipe = (_srv.hasArg("wipe") && _srv.arg("wipe") == "1");
+      if (wipe) {
+        gConfig.factoryReset();
+      }
+      _srv.send(200, "application/json; charset=utf-8",
+                wipe ? "{\"ok\":true,\"msg\":\"升级成功并已清空旧配置，正在重启...\"}"
+                     : "{\"ok\":true,\"msg\":\"升级成功，正在重启...\"}");
       scheduleReboot(700);
     } else {
       String resp = "{\"ok\":false,\"msg\":";

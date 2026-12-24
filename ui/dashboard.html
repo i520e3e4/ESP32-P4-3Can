@@ -1531,8 +1531,16 @@ html, body {
     <div class="sub-content">
       <div class="sec-label">无线固件刷写</div>
       <div class="card-block">
-        <div class="c-title" id="otaVerTitle">当前固件版本 v1.0.1</div>
-        <div class="c-desc" id="otaUptimeDesc" style="margin-top:4px;margin-bottom:16px">设备运行正常 · 请选择编译生成的 .OTA.bin 固件文件进行无线升级</div>
+        <div class="c-title" id="otaVerTitle">当前固件版本 v1.0.6</div>
+        <div class="c-desc" id="otaUptimeDesc" style="margin-top:4px;margin-bottom:14px">设备运行正常 · 请选择编译生成的 .OTA.bin 固件文件进行无线升级</div>
+
+        <div class="ctrl-row" style="padding:12px 0 14px;margin-bottom:12px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+          <div>
+            <div class="c-title">升级后自动清空旧配置</div>
+            <div class="c-desc">等价于完整线刷擦除，自动清除旧版本 NVS 缓存并恢复新固件出厂默认值</div>
+          </div>
+          <button id="swOtaWipe" class="tswitch" onclick="this.classList.toggle('on')"></button>
+        </div>
 
         <input id="otaFile" type="file" accept=".bin" style="display:none" onchange="uploadOta(this)">
         <button class="t-btn primary" style="width:100%;padding:14px" onclick="document.getElementById('otaFile').click()">
@@ -2188,10 +2196,11 @@ function uploadOta(inp) {
   fill.style.width = '0%';
   st.textContent = '正在准备上传 ' + file.name + ' ...';
 
+  const wipe = document.getElementById('swOtaWipe')?.classList.contains('on') ? '1' : '0';
   const fd = new FormData();
   fd.append('firmware', file);
   const xhr = new XMLHttpRequest();
-  xhr.open('POST', '/api/ota', true);
+  xhr.open('POST', '/api/ota?wipe=' + wipe, true);
   xhr.upload.onprogress = (e) => {
     if (e.lengthComputable) {
       const pct = Math.round((e.loaded / e.total) * 100);
@@ -2312,7 +2321,7 @@ function render(d) {
   document.getElementById('subSummon').textContent =
     c.apTier < 2 ? '需先开启 2+2 或 3+3 等级' : (c.sum85 ? '±85m 远距召唤已解锁' : '已满足条件，点击解锁 ±85m');
   document.getElementById('subSvcMode').textContent =
-    (d.gear === 'P' || d.spd < 0.5) ? '驻车已就绪 · 点击发送 0x284 进入' : '行驶中已锁定 · 需挂 P 挡可用';
+    (d.gear === 'P' || d.spd < 0.5) ? '驻车已就绪 · 点击发送 0x339 进入' : '行驶中已锁定 · 需挂 P 挡可用';
 
   document.getElementById('subModel').textContent =
     '外观 ' + (skinNames[sk] || 'Y') + ' · ' + (archTitles[c.profile] || archTitles[0]);
