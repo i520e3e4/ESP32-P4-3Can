@@ -23,6 +23,7 @@ static constexpr uint32_t SNAPSHOT_MAGIC = 0x3343414EUL; // "3CAN"
 struct AppConfig {
   // Hardware & network
   uint8_t profile;
+  bool    modelConfirmed;  // First-boot onboarding gate: must confirm vehicle profile once
   uint8_t carSkin;         // 0: 3, 1: Y, 2: S, 3: X
   int8_t  canTx[BUS_COUNT];
   int8_t  canRx[BUS_COUNT];
@@ -52,8 +53,9 @@ struct AppConfig {
   uint8_t brakeStrobeMode; // 0: Off, 1: Hard Brake, 2: Sensitive
 
   void setDefaults() {
-    profile = PROFILE_LEGACY_3Y;
-    carSkin = 1; // Default: Y exterior
+    profile        = PROFILE_LEGACY_3Y;
+    modelConfirmed = false;
+    carSkin        = 1; // Default: Y exterior
     for (uint8_t i = 0; i < BUS_COUNT; ++i) {
       canTx[i] = DEFAULT_CAN_TX[i];
       canRx[i] = DEFAULT_CAN_RX[i];
@@ -97,6 +99,7 @@ public:
 
     cfg.profile = p.getUChar("profile", cfg.profile);
     if (cfg.profile >= PROFILE_COUNT) cfg.profile = PROFILE_LEGACY_3Y;
+    cfg.modelConfirmed = p.getBool("mdl_ok", false);
     cfg.carSkin = p.getUChar("skin", cfg.carSkin);
     if (cfg.carSkin > 3) cfg.carSkin = 1;
 
@@ -179,6 +182,7 @@ public:
     if (!p.begin("p4_3can", false)) return;
 
     p.putUChar("profile", cfg.profile);
+    p.putBool("mdl_ok", cfg.modelConfirmed);
     p.putUChar("skin", cfg.carSkin);
     p.putChar("tx0", cfg.canTx[0]);
     p.putChar("rx0", cfg.canRx[0]);

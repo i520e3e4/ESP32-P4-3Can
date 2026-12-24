@@ -156,6 +156,7 @@ private:
     const AppConfig& c = gConfig.cfg;
     j += "\"cfg\":{";
     j += "\"profile\":" + String(c.profile) + ",";
+    j += "\"mdlOk\":" + String(c.modelConfirmed ? 1 : 0) + ",";
     j += "\"skin\":" + String(c.carSkin) + ",";
     j += "\"nag\":" + String(c.nagKiller ? 1 : 0) + ",";
     j += "\"blinker\":" + String(c.autoBlinker ? 1 : 0) + ",";
@@ -327,7 +328,8 @@ private:
     }
 
     if (_srv.hasArg("profile")) {
-      c.profile = constrain(_srv.arg("profile").toInt(), 0, PROFILE_COUNT - 1);
+      c.profile        = constrain(_srv.arg("profile").toInt(), 0, PROFILE_COUNT - 1);
+      c.modelConfirmed = true;
     }
     if (_srv.hasArg("skin")) {
       c.carSkin = constrain(_srv.arg("skin").toInt(), 0, 3);
@@ -403,13 +405,16 @@ private:
 
   void handleOtaDone() {
     if (_otaOk) {
-      bool wipe = (_srv.hasArg("wipe") && _srv.arg("wipe") == "1");
-      if (wipe) {
+      bool resetAll = (_srv.hasArg("wipe") && _srv.arg("wipe") == "1");
+      if (resetAll) {
         gConfig.factoryReset();
+      } else {
+        // Default OTA behavior: clear cached CAN snapshot/runtime artifacts, preserve Wi-Fi & user settings
+        gConfig.clearSnapshot();
       }
       _srv.send(200, "application/json; charset=utf-8",
-                wipe ? "{\"ok\":true,\"msg\":\"升级成功并已清空旧配置，正在重启...\"}"
-                     : "{\"ok\":true,\"msg\":\"升级成功，正在重启...\"}");
+                resetAll ? "{\"ok\":true,\"msg\":\"升级成功并已恢复默认设置，正在重启...\"}"
+                         : "{\"ok\":true,\"msg\":\"升级成功（已清理报文镜像并保留网络配置），正在重启...\"}");
       scheduleReboot(700);
     } else {
       String resp = "{\"ok\":false,\"msg\":";

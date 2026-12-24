@@ -1520,13 +1520,13 @@ html, body {
     <div class="sub-content">
       <div class="sec-label">无线固件刷写</div>
       <div class="card-block">
-        <div class="c-title" id="otaVerTitle">当前固件版本 v1.0.6</div>
-        <div class="c-desc" id="otaUptimeDesc" style="margin-top:4px;margin-bottom:14px">设备运行正常 · 请选择编译生成的 .OTA.bin 固件文件进行无线升级</div>
+        <div class="c-title" id="otaVerTitle">当前固件版本 v1.0.8</div>
+        <div class="c-desc" id="otaUptimeDesc" style="margin-top:4px;margin-bottom:14px">设备运行正常 · 默认升级会自动清理旧报文镜像，完整保留 Wi-Fi 与车型配置</div>
 
         <div class="ctrl-row" style="padding:12px 0 14px;margin-bottom:12px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
           <div>
-            <div class="c-title">升级后自动清空旧配置</div>
-            <div class="c-desc">等价于完整线刷擦除，自动清除旧版本 NVS 缓存并恢复新固件出厂默认值</div>
+            <div class="c-title">升级后恢复默认设置</div>
+            <div class="c-desc">关闭时保留 Wi-Fi/功能配置；开启则清空所有设置并恢复出厂默认</div>
           </div>
           <button id="swOtaWipe" class="tswitch" onclick="this.classList.toggle('on')"></button>
         </div>
@@ -1710,6 +1710,35 @@ html, body {
 </section>
 
 
+<!-- First-Boot Mandatory Model Architecture Onboarding Gate -->
+<div id="onboardMask" class="modal-mask" style="z-index:115;padding:16px">
+  <div class="modal-box" style="max-width:390px;text-align:left;padding:20px 18px">
+    <div style="font-size:18px;font-weight:700;margin-bottom:6px">欢迎使用 · 请先选择车型</div>
+    <div style="font-size:12.5px;color:var(--txt-2);line-height:1.45;margin-bottom:14px">
+      首次使用或重置后，请先确认您车辆对应的转向与三路 CAN 总线架构，确认后即可进入控制台调整功能（后续可在「车型选择」随时修改）。
+    </div>
+    <div class="list-card" style="margin-bottom:16px">
+      <div id="obArch0" class="arch-row sel" onclick="pickOnboard(0)">
+        <div><div class="c-title">经典双拨杆架构 (2019–2024)</div><div class="c-desc">左右双实体拨杆 · 标准三路拓扑</div></div>
+        <span class="radio-ring"></span>
+      </div>
+      <div id="obArch1" class="arch-row" onclick="pickOnboard(1)">
+        <div><div class="c-title">无拨杆方向盘按键架构 (2024+ 焕新轿车)</div><div class="c-desc">方向盘按键打灯 + 屏幕换挡 · 标准拓扑</div></div>
+        <span class="radio-ring"></span>
+      </div>
+      <div id="obArch2" class="arch-row" onclick="pickOnboard(2)">
+        <div><div class="c-title">单左转向拨杆架构 (2025+ 焕新 SUV)</div><div class="c-desc">左侧转向拨杆 + 屏幕换挡 · 标准拓扑</div></div>
+        <span class="radio-ring"></span>
+      </div>
+      <div id="obArch3" class="arch-row" onclick="pickOnboard(3)">
+        <div><div class="c-title">六座加长版架构 (YL 交叉拓扑)</div><div class="c-desc">CAN1 / CAN2 车身底盘线序自动对调</div></div>
+        <span class="radio-ring"></span>
+      </div>
+    </div>
+    <button class="t-btn primary" style="width:100%;padding:13px" onclick="confirmOnboardModel()">确认车型并进入控制台</button>
+  </div>
+</div>
+
 <!-- Custom Glass Confirmation Modal -->
 <div id="modalMask" class="modal-mask">
   <div class="modal-box">
@@ -1748,7 +1777,7 @@ const MOCK_STATE = {
     {name:"PARTY", port:3, txPin:26, rxPin:27, rx:9650, tx:0, blk:0, fresh:1, age:25, off:0, ok:1}
   ],
   cfg: {
-    profile: 0, skin: 1, nag: 1, blinker: 1, contAp: 1, dmsOff: 1, apTier: 2, fbRst: 1, snapOk: 1,
+    profile: 0, mdlOk: 1, skin: 1, nag: 1, blinker: 1, contAp: 1, dmsOff: 1, apTier: 2, fbRst: 1, snapOk: 1,
     fsdViz: 0, vizPause: 1, sum85: 1,
     wHeat: -1, sHeat: [-1,-1,-1,-1,-1], htUnlock: 0, bPre: 0, bTgt: 35,
     pedal: -1, apChill: 1, brkMode: 1,
@@ -2027,6 +2056,34 @@ function buildTurbineWheel(cx, cy, tireR, rimR, redCal) {
 fetchState();
 }
 
+let onboardChoice = 0;
+function pickOnboard(p) {
+  onboardChoice = p;
+  for (let i = 0; i < 4; i++) {
+    const r = document.getElementById('obArch' + i);
+    if (r) r.classList.toggle('sel', i === p);
+  }
+}
+async function confirmOnboardModel() {
+  if (IS_LOCAL_PREVIEW) {
+    MOCK_STATE.cfg.profile = onboardChoice;
+    MOCK_STATE.cfg.mdlOk = 1;
+    render(MOCK_STATE);
+    showToast('车型已确认，欢迎使用');
+    return;
+  }
+  try {
+    await fetch('/api/sys', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: new URLSearchParams({profile: onboardChoice}).toString()
+    });
+    document.getElementById('onboardMask').classList.remove('open');
+    showToast('车型已保存，现在可以开始配置功能');
+    fetchState();
+  } catch (e) { showToast('保存失败，请重试'); }
+}
+
 async function selectProfile(p) {
   const names = ['经典双拨杆架构','无拨杆方向盘按键架构','单左转向拨杆架构','六座交叉拓扑架构'];
   if (IS_LOCAL_PREVIEW) { MOCK_STATE.cfg.profile = p; render(MOCK_STATE); showToast('已切换：' + names[p]); return; }
@@ -2228,6 +2285,16 @@ function setSw(id, on) {
 function render(d) {
   S = d;
   const c = d.cfg;
+
+  // First-boot onboarding gate: block controls until vehicle profile is confirmed
+  const obMask = document.getElementById('onboardMask');
+  if (obMask) {
+    const needOb = (c.mdlOk === 0);
+    if (needOb && !obMask.classList.contains('open')) {
+      pickOnboard(c.profile || 0);
+    }
+    obMask.classList.toggle('open', needOb);
+  }
 
   const archTitles = ['经典双拨杆架构', '无拨杆按键架构', '单左拨杆架构', '六座交叉拓扑架构'];
   document.getElementById('homeModelName').textContent = archTitles[c.profile] || '智能三路网关';
