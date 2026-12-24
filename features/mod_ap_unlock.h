@@ -23,13 +23,18 @@ public:
           if (gCan.sendFrame(role, 0x238, out, 8)) tx238Count++;
         }
         if (role == BUS_BODY) return;
-      } else if (id == 0x7FF && d[0] == 0x01U) {
-        if (d[2] >= 'A' && d[2] <= 'Z' && d[3] >= 'A' && d[3] <= 'Z' &&
+      } else if (id == 0x7FF) {
+        if (d[0] == 0x01U && d[2] >= 'A' && d[2] <= 'Z' && d[3] >= 'A' && d[3] <= 'Z' &&
             (d[2] != 'S' || d[3] != 'U')) {
           uint8_t out[8];
           memcpy(out, d, 8);
           out[2] = 'S'; // Little-endian "US" (0x5553)
           out[3] = 'U';
+          if (gCan.sendFrame(role, 0x7FF, out, 8)) tx7FFCount++;
+        } else if (d[0] == 0x03U && (d[1] & 0x0FU) <= 10U && (d[1] & 0x0FU) != 0U) {
+          uint8_t out[8];
+          memcpy(out, d, 8);
+          out[1] = static_cast<uint8_t>(out[1] & 0xF0U); // GTW_mapRegion = 0 (US)
           if (gCan.sendFrame(role, 0x7FF, out, 8)) tx7FFCount++;
         }
         if (role == BUS_BODY) return;
@@ -54,8 +59,17 @@ public:
       return;
     }
 
-    // 2. UI_autopilotControl (0x3FD) mux 0 & mux 1 follow-override
+    // 2. UI_autopilotControl (0x3FD) mux 0 & mux 1 follow-override (+ Post-MUX2 mux1 reinjection)
     if (id == 0x3FD && dlc == 8) {
+      uint8_t mux = d[0] & 0x07U;
+      if (mux == 2 && gConfig.cfg.apTierMode >= 2 && gConfig.cfg.summon85m && gState.f3FD_apMux1.valid) {
+        memcpy(_reinforce3FD, gState.f3FD_apMux1.data, 8);
+        if (apply3FDOverrides(_reinforce3FD)) {
+          _reinforce3FDAtMs    = nowMs + 150;
+          _reinforce3FDPending = true;
+        }
+        return;
+      }
       uint8_t out[8];
       memcpy(out, d, 8);
       if (apply3FDOverrides(out)) {
@@ -207,9 +221,9 @@ private:
 
       // +-85m Smart Summon / ECE R79 Distance Unlock:
       // bit 19 (UI_applyEceR79 = 0), bit 47 (UI_hardCoreSummon = 1), bit 55 (UI_applyEceR79SmartSummonOnly = 0)
+      // Preserve stock bit 18 (UI_parkAssistUseVision) for HW3 USS compatibility
       if (gConfig.cfg.summon85m) {
         out[2] &= static_cast<uint8_t>(~0x08U); // bit 19 = 0
-        out[2] |= 0x04U;                        // bit 18 UI_parkAssistUseVision = 1
         out[5] |= 0x80U;                        // bit 47 = 1
         out[6] &= static_cast<uint8_t>(~0x80U); // bit 55 = 0
         out[7] |= 0x80U;
