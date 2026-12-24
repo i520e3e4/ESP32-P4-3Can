@@ -24,10 +24,11 @@ def read_fw_version() -> str:
 
 
 def fqbn_for(chip_variant: str) -> str:
+    # FlashSize=16M makes the merged image universally compatible with BOTH 16MB and 32MB ESP32-P4 boards
     return (
         "esp32:esp32:esp32p4:"
         f"ChipVariant={chip_variant},"
-        "FlashSize=32M,"
+        "FlashSize=16M,"
         "PartitionScheme=app3M_fat9M_16MB,"
         "PSRAM=enabled,"
         "USBMode=hwcdc,"
