@@ -86,6 +86,7 @@ public:
   CachedCanFrame f273_vehCtrl;
   CachedCanFrame f3B3_vehCtrl2;
   CachedCanFrame f347_tripPlan;
+  uint16_t       tripPlanId = 0x347; // Auto-detected: 0x082 (early HW3) or 0x347 (AMD HW3/HW4)
   CachedCanFrame f334_powertrain;
   CachedCanFrame f284_vehModes;
   CachedCanFrame f3E9_bodyCtrl;
@@ -532,9 +533,13 @@ public:
         break;
       }
 
-      case 0x347: { // UI_tripPlanning (8B, BODY)
+      case 0x082:
+      case 0x347: { // UI_tripPlanning (8B, BODY) - 0x082 on early HW3, 0x347 on newer HW3/HW4
         if (dlc == 8 && role == BUS_BODY) {
-          saveFrame(f347_tripPlan, d, dlc, nowMs);
+          if (id == 0x082 || tripPlanId != 0x082) {
+            tripPlanId = static_cast<uint16_t>(id);
+            saveFrame(f347_tripPlan, d, dlc, nowMs);
+          }
         }
         break;
       }

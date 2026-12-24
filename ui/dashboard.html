@@ -1427,17 +1427,6 @@ html, body {
     </div>
 
     <div class="sub-content">
-      <div class="sec-label">首页车辆外观造型</div>
-      <div class="card-block">
-        <div class="seg-bar" id="segCarSkin">
-          <button class="seg-opt" onclick="selectSkin(0)">轿车 3</button>
-          <button class="seg-opt" onclick="selectSkin(1)">SUV Y</button>
-          <button class="seg-opt" onclick="selectSkin(2)">轿跑 S</button>
-          <button class="seg-opt" onclick="selectSkin(3)">猎鹰 X</button>
-        </div>
-        <div class="c-desc" style="margin-top:10px">切换首页顶部展示的俯视车身比例与全景天幕 / 鹰翼门造型。</div>
-      </div>
-
       <div class="sec-label">转向与总线硬件架构（点选即刻保存生效）</div>
       <div class="list-card">
         <div id="arch0" class="arch-row" onclick="selectProfile(0)">
@@ -2241,12 +2230,10 @@ function render(d) {
   const c = d.cfg;
 
   const archTitles = ['经典双拨杆架构', '无拨杆按键架构', '单左拨杆架构', '六座交叉拓扑架构'];
-  const skinNames  = ['3', 'Y', 'S', 'X'];
-  const sk = (c.skin !== undefined) ? c.skin : 1;
-  document.getElementById('homeModelName').textContent = 'Type ' + (skinNames[sk] || 'Y');
+  document.getElementById('homeModelName').textContent = archTitles[c.profile] || '智能三路网关';
   for (let i = 0; i < 4; i++) {
     const g = document.getElementById('carSkin' + i);
-    if (g) g.style.display = (i === sk) ? 'inline' : 'none';
+    if (g) g.style.display = (i === 1) ? 'inline' : 'none';
   }
 
   const hg = document.getElementById('homeGear');
@@ -2323,8 +2310,7 @@ function render(d) {
   document.getElementById('subSvcMode').textContent =
     (d.gear === 'P' || d.spd < 0.5) ? '驻车已就绪 · 点击发送 0x339 进入' : '行驶中已锁定 · 需挂 P 挡可用';
 
-  document.getElementById('subModel').textContent =
-    '外观 ' + (skinNames[sk] || 'Y') + ' · ' + (archTitles[c.profile] || archTitles[0]);
+  document.getElementById('subModel').textContent = '当前：' + (archTitles[c.profile] || archTitles[0]);
 
   if (d.net.mode === 'ETH') {
     document.getElementById('subWifi').textContent = '有线以太网 ETH 已激活 · ' + d.net.ip;
@@ -2444,10 +2430,7 @@ function render(d) {
     ? '当前尚未开启 2+2 或 3+3 等级，无法勾选。请先在「行车与变道辅助 → 辅助等级覆盖」开启 2+2 或 3+3。'
     : '解除欧标 ECE R79 对智能召唤约 12 米的距离上限限制。';
 
-  // Promoted View 1: Model Selection (Skin + Hardware Architecture)
-  document.querySelectorAll('#segCarSkin .seg-opt').forEach((b, idx) => {
-    b.className = 'seg-opt' + (sk === idx ? ' active-blue' : '');
-  });
+  // Promoted View 1: Model Selection (Hardware Architecture)
   for (let i = 0; i < 4; i++) {
     const row = document.getElementById('arch' + i);
     if (row) row.classList.toggle('sel', c.profile === i);
