@@ -117,17 +117,16 @@ html, body {
 /* ===== Studio Hero Vehicle Stage ===== */
 .hero-stage {
   position: relative;
-  padding: 2px 16px 4px;
+  padding: 12px 10px 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 .hero-svg {
   width: 100%;
-  max-width: 332px;
+  max-width: 428px;
   height: auto;
   display: block;
-  filter: drop-shadow(0 18px 28px rgba(0,0,0,0.62));
 }
 @keyframes apStream {
   to { stroke-dashoffset: -32; }
@@ -678,152 +677,242 @@ html, body {
     </div>
   </header>
 
-  <!-- Studio Lit Top-Down Vehicle Graphic (4 Distinct Skins: 3 / Y / S / X) -->
+  <!-- Studio Lit Side-Profile 3D Vehicle Renders (4 Distinct Skins: 3 / Y / S / X, Zero Brand Logos) -->
   <div class="hero-stage">
-    <svg class="hero-svg" viewBox="0 0 360 306" xmlns="http://www.w3.org/2000/svg">
+    <svg class="hero-svg" viewBox="16 12 528 188" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <radialGradient id="floorGlow" cx="50%" cy="52%" r="48%">
-          <stop offset="0%" stop-color="#3e6ae1" stop-opacity="0.20"/>
-          <stop offset="62%" stop-color="#000000" stop-opacity="0.55"/>
-          <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+        <filter id="softShadow" x="-15%" y="-40%" width="130%" height="200%">
+          <feGaussianBlur stdDeviation="6"/>
+        </filter>
+        <filter id="softGlow" x="-20%" y="-30%" width="140%" height="160%">
+          <feGaussianBlur stdDeviation="2.5"/>
+        </filter>
+        <filter id="lampBloom" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="2.2"/>
+        </filter>
+        <linearGradient id="bodyPaintSedan" x1="0" y1="42" x2="0" y2="170" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#f3f7fd"/>
+          <stop offset="0.26" stop-color="#cfd6e3"/>
+          <stop offset="0.46" stop-color="#9ca6b8"/>
+          <stop offset="0.53" stop-color="#484f5e"/>
+          <stop offset="0.62" stop-color="#8b95a8"/>
+          <stop offset="0.84" stop-color="#586072"/>
+          <stop offset="1" stop-color="#222630"/>
+        </linearGradient>
+        <linearGradient id="bodyPaintSuv" x1="0" y1="22" x2="0" y2="170" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#f3f7fd"/>
+          <stop offset="0.28" stop-color="#cfd6e3"/>
+          <stop offset="0.48" stop-color="#9ca6b8"/>
+          <stop offset="0.54" stop-color="#484f5e"/>
+          <stop offset="0.63" stop-color="#8b95a8"/>
+          <stop offset="0.85" stop-color="#586072"/>
+          <stop offset="1" stop-color="#222630"/>
+        </linearGradient>
+        <linearGradient id="upperCrown" x1="0" y1="70" x2="0" y2="122" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0.74"/>
+          <stop offset="0.65" stop-color="#dfe6f2" stop-opacity="0.22"/>
+          <stop offset="1" stop-color="#9aa3b5" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="doorCove" x1="0" y1="120" x2="0" y2="162" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#262b36" stop-opacity="0.82"/>
+          <stop offset="0.42" stop-color="#7c8699" stop-opacity="0.38"/>
+          <stop offset="1" stop-color="#171b23" stop-opacity="0.90"/>
+        </linearGradient>
+        <linearGradient id="windowGlass" x1="200" y1="28" x2="225" y2="98" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#333e54"/>
+          <stop offset="0.42" stop-color="#161b26"/>
+          <stop offset="1" stop-color="#0b0e14"/>
+        </linearGradient>
+        <linearGradient id="windowSheen" x1="180" y1="32" x2="310" y2="98" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+          <stop offset="0.48" stop-color="#ffffff" stop-opacity="0.06"/>
+          <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="mirrorCap" x1="0" y1="64" x2="0" y2="92" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#f0f4fb"/>
+          <stop offset="0.55" stop-color="#98a2b3"/>
+          <stop offset="1" stop-color="#292e3a"/>
+        </linearGradient>
+        <radialGradient id="apFloorGlow" cx="280" cy="182" r="210" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#3e6ae1" stop-opacity="0.34"/>
+          <stop offset="1" stop-color="#3e6ae1" stop-opacity="0"/>
         </radialGradient>
-        <linearGradient id="paintBody" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stop-color="#232730"/>
-          <stop offset="16%" stop-color="#454c5c"/>
-          <stop offset="36%" stop-color="#687084"/>
-          <stop offset="50%" stop-color="#788196"/>
-          <stop offset="64%" stop-color="#656d80"/>
-          <stop offset="84%" stop-color="#424857"/>
-          <stop offset="100%" stop-color="#22262f"/>
-        </linearGradient>
-        <linearGradient id="hoodHighlight" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.21"/>
-          <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-        </linearGradient>
-        <linearGradient id="glassRoof" x1="0.15" y1="0" x2="0.85" y2="1">
-          <stop offset="0%" stop-color="#202634"/>
-          <stop offset="35%" stop-color="#0d1017"/>
-          <stop offset="72%" stop-color="#0a0c11"/>
-          <stop offset="100%" stop-color="#191f2b"/>
-        </linearGradient>
-        <linearGradient id="glassSheen" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
-          <stop offset="45%" stop-color="#ffffff" stop-opacity="0.02"/>
-          <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-        </linearGradient>
-        <radialGradient id="cabinWarmAura" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#ff5e36" stop-opacity="0.58"/>
-          <stop offset="100%" stop-color="#ff5e36" stop-opacity="0"/>
+        <radialGradient id="heatCabinGlow" cx="285" cy="82" r="110" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#ff5e36" stop-opacity="0.34"/>
+          <stop offset="1" stop-color="#ff5e36" stop-opacity="0"/>
         </radialGradient>
       </defs>
 
-      <ellipse cx="180" cy="156" rx="114" ry="140" fill="url(#floorGlow)"/>
-      <ellipse cx="180" cy="156" rx="74" ry="126" fill="rgba(0,0,0,0.48)"/>
+      <ellipse id="heroApLanes" cx="280" cy="184" rx="228" ry="15" fill="url(#apFloorGlow)" opacity="0"/>
+      <ellipse id="heroSummonRing" cx="280" cy="182" rx="246" ry="13" fill="none" stroke="#4e7cf6" stroke-width="1.3" stroke-dasharray="7 6" opacity="0"/>
 
-      <g id="heroApLanes" opacity="0">
-        <path d="M100 286 C105 196, 111 108, 120 18" fill="none" stroke="rgba(62,106,225,0.22)" stroke-width="6" stroke-linecap="round"/>
-        <path d="M260 286 C255 196, 249 108, 240 18" fill="none" stroke="rgba(62,106,225,0.22)" stroke-width="6" stroke-linecap="round"/>
-        <path class="ap-beam" d="M100 286 C105 196, 111 108, 120 18" fill="none" stroke="#4e7cf6" stroke-width="2" stroke-linecap="round"/>
-        <path class="ap-beam" d="M260 286 C255 196, 249 108, 240 18" fill="none" stroke="#4e7cf6" stroke-width="2" stroke-linecap="round"/>
-      </g>
-
-      <circle id="heroSummonRing" cx="180" cy="154" r="132" fill="none" stroke="#4e7cf6" stroke-width="1.2" stroke-dasharray="5 6" opacity="0"/>
-
-      <!-- ========== SKIN 0: 3 (Compact Fastback Sedan · Dual Roof Crossbeams) ========== -->
+      <!-- SKIN 0: Sedan 3 -->
       <g id="carSkin0" style="display:none">
-        <rect x="114" y="62" width="9" height="36" rx="4" fill="#090a0d"/>
-        <rect x="237" y="62" width="9" height="36" rx="4" fill="#090a0d"/>
-        <rect x="113" y="198" width="10" height="38" rx="4" fill="#090a0d"/>
-        <rect x="237" y="198" width="10" height="38" rx="4" fill="#090a0d"/>
-        <path d="M180 26 C209 26,229 39,237 60 C241 72,242 88,240 105 C237 128,237 166,240 190 C243 210,242 230,236 248 C229 266,210 276,180 276 C150 276,131 266,124 248 C118 230,117 210,120 190 C123 166,123 128,120 105 C118 88,119 72,123 60 C131 39,151 26,180 26 Z"
-              fill="url(#paintBody)" stroke="rgba(255,255,255,0.25)" stroke-width="1.15"/>
-        <path d="M180 28 C205 28,223 40,231 60 L225 94 Q180 83 135 94 L129 60 C137 40,155 28,180 28 Z" fill="url(#hoodHighlight)"/>
-        <path d="M120 104 L104 110 C100 112,101 116,106 116 L119 114 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
-        <path d="M240 104 L256 110 C260 112,259 116,254 116 L241 114 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
-        <path d="M134 88 C137 64,145 44,157 32 M226 88 C223 64,215 44,203 32" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
-        <path d="M125 56 L133 43 L150 36 M235 56 L227 43 L210 36" fill="none" stroke="#eef6ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M132 96 Q180 84 228 96 L224 168 L220 230 Q180 240 140 230 L136 168 Z" fill="url(#glassRoof)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
-        <path d="M135 97 Q180 86 208 92 L160 232 Q145 230 140 228 L136 168 Z" fill="url(#glassSheen)"/>
-        <!-- Characteristic Sedan Dual Roof Crossbeams -->
-        <path d="M134 134 Q180 128 226 134" fill="none" stroke="#3c4250" stroke-width="3.2"/>
-        <path d="M136 178 Q180 181 224 178" fill="none" stroke="#3c4250" stroke-width="3"/>
-        <path d="M133 254 Q180 261 227 254" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
-        <path d="M130 268 Q180 274 230 268" fill="none" stroke="#ef4444" stroke-width="2.3" stroke-linecap="round" opacity="0.8"/>
+        <ellipse cx="278" cy="187" rx="232" ry="10.5" fill="#000000" fill-opacity="0.84" filter="url(#softShadow)"/>
+        <ellipse cx="278" cy="190" rx="170" ry="3.5" fill="#8b96ab" fill-opacity="0.14" filter="url(#softGlow)"/>
+        <ellipse cx="138" cy="186" rx="43" ry="5" fill="#000000" fill-opacity="0.96"/>
+        <ellipse cx="416" cy="186" rx="43" ry="5" fill="#000000" fill-opacity="0.96"/>
+        <path d="M164 91 C202 64, 244 46, 292 45 C348 44, 404 58, 458 84 L450 88 C398 63, 344 50, 292 51 C246 52, 206 68, 172 92 Z" fill="#141923" stroke="#b8c2d4" stroke-opacity="0.4" stroke-width="0.7"/>
+        <path d="M40 138 C41 127, 55 116, 78 107 C106 97, 136 92, 168 89 C206 64, 246 47, 292 46 C348 45, 404 59, 458 84 C478 88, 496 88, 505 85 C509 92, 511 104, 513 118 C515 132, 510 148, 498 158 L486 164 L458 166 C456 131, 438 112, 416 112 C394 112, 376 131, 374 167 L180 168 C178 132, 160 113, 138 113 C116 113, 98 132, 96 167 L58 165 L42 162 C41 159, 46 155, 46 149 C45 144, 40 142, 40 138 Z" fill="url(#bodyPaintSedan)" stroke="#ffffff" stroke-opacity="0.38" stroke-width="0.8"/>
+        <path d="M45 131 C74 108, 122 96, 168 90 L462 86 C488 88, 502 88, 507 93 L510 109 C410 107, 254 114, 45 131 Z" fill="url(#upperCrown)"/>
+        <path d="M45 151 L68 150 L64 157 L44 157 Z" fill="#13161e"/>
+        <path d="M41 161 L74 163 L72 166 L40 164 Z" fill="#171b23"/>
+        <path d="M474 165 L499 152 L509 152 L494 164 Z" fill="#171b23"/>
+        <path d="M97 167 C99 131, 116 114, 138 114 C160 114, 177 131, 179 167 Z" fill="#07080b"/>
+        <path d="M375 167 C377 130, 394 113, 416 113 C438 113, 455 130, 457 167 Z" fill="#07080b"/>
+        <path d="M92 158 C95 125, 114 107, 138 107 C162 107, 180 125, 184 158" fill="none" stroke="#ffffff" stroke-opacity="0.34" stroke-width="1.1"/>
+        <path d="M370 158 C373 124, 392 106, 416 106 C440 106, 459 124, 462 158" fill="none" stroke="#ffffff" stroke-opacity="0.34" stroke-width="1.1"/>
+        <path d="M184 113 C266 109, 368 104, 502 98" fill="none" stroke="#ffffff" stroke-opacity="0.62" stroke-width="1.2"/>
+        <path d="M184 134 C244 131, 316 129, 369 133 L365 159 L186 160 Z" fill="url(#doorCove)"/>
+        <path d="M185 134 C244 131, 316 129, 369 133" fill="none" stroke="#e2e8f4" stroke-opacity="0.45" stroke-width="0.9"/>
+        <path d="M181 163 L373 162" stroke="#181c24" stroke-width="3"/>
+        <path d="M174 91 C208 67, 248 52, 292 51 C344 50, 394 63, 436 85 C430 89, 418 90, 398 91 L179 95 Z" fill="url(#windowGlass)" stroke="#131720" stroke-width="2.2"/>
+        <path d="M210 85 C212 78, 217 78, 216 90 M268 68 C272 61, 280 62, 279 74 L276 92 M358 70 C362 64, 370 65, 369 76 L366 91" fill="#2c3548" fill-opacity="0.68"/>
+        <path d="M180 90 C214 68, 250 54, 288 52 L262 93 L180 94 Z" fill="url(#windowSheen)"/>
+        <path d="M294 51 L289 93 M388 66 L378 92" stroke="#0f1218" stroke-width="4.4"/>
+        <path d="M174 91 C208 67, 248 52, 292 51 C344 50, 394 63, 436 85" fill="none" stroke="#dfe6f2" stroke-opacity="0.48" stroke-width="0.9"/>
+        <path d="M94 123 L168 89 M190 95 L188 161 M291 93 L290 161 M378 92 C382 117, 378 138, 371 160" fill="none" stroke="#181c24" stroke-opacity="0.52" stroke-width="0.85"/>
+        <path d="M173 114 L189 113 L185 118 L173 117 Z" fill="#14171f" stroke="#d0d8e8" stroke-opacity="0.4" stroke-width="0.5"/>
+        <rect x="262" y="107" width="18" height="3.2" rx="1.5" fill="#14171f"/>
+        <rect x="352" y="104" width="18" height="3.2" rx="1.5" fill="#14171f"/>
+        <path d="M195 89 L188 98 L196 98 Z" fill="#14171f"/>
+        <path d="M184 83 C184 78, 203 78, 205 84 C206 89, 200 91, 188 90 Z" fill="url(#mirrorCap)" stroke="#181c24" stroke-width="0.7"/>
+        <path d="M44 129 C54 119, 72 114, 91 115 C84 123, 67 129, 44 129 Z" fill="#181e2a" stroke="#d5deed" stroke-opacity="0.55" stroke-width="0.7"/>
+        <path d="M46 127 C59 121, 75 117, 89 116" fill="none" stroke="#dff0ff" stroke-width="2.6" stroke-linecap="round" filter="url(#lampBloom)"/>
+        <path d="M46 127 C59 121, 75 117, 89 116" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M509 96 C496 96, 485 100, 481 106 C488 111, 499 112, 512 110 Z" fill="#591218"/>
+        <path d="M509 99 L485 104 L511 108" fill="none" stroke="#ff3b30" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" filter="url(#lampBloom)"/>
+        <path d="M509 99 L485 104 L511 108" fill="none" stroke="#ff9e8f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <g id="w3_f"></g><g id="w3_r"></g>
       </g>
 
-      <!-- ========== SKIN 1: Y (Athletic Crossover SUV · Seamless Full Panoramic Glass) ========== -->
+      <!-- SKIN 1: SUV Y -->
       <g id="carSkin1">
-        <rect x="108" y="58" width="10" height="38" rx="4" fill="#090a0d"/>
-        <rect x="242" y="58" width="10" height="38" rx="4" fill="#090a0d"/>
-        <rect x="106" y="200" width="11" height="40" rx="4" fill="#090a0d"/>
-        <rect x="243" y="200" width="11" height="40" rx="4" fill="#090a0d"/>
-        <path d="M180 20 C212 20,234 34,243 56 C248 68,249 86,247 104 C244 128,244 166,248 192 C251 212,250 234,243 252 C235 270,214 280,180 280 C146 280,125 270,117 252 C110 234,109 212,112 192 C116 166,116 128,113 104 C111 86,112 68,117 56 C126 34,148 20,180 20 Z"
-              fill="url(#paintBody)" stroke="rgba(255,255,255,0.25)" stroke-width="1.15"/>
-        <path d="M180 23 C208 23,228 36,236 58 L230 88 Q180 77 130 88 L124 58 C132 36,152 23,180 23 Z" fill="url(#hoodHighlight)"/>
-        <path d="M114 102 L97 108 C93 110,94 114,99 114 L113 112 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
-        <path d="M246 102 L263 108 C267 110,266 114,261 114 L247 112 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
-        <path d="M130 85 C133 60,142 39,155 27 M230 85 C227 60,218 39,205 27" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
-        <path d="M120 53 C126 40,136 33,149 29 M240 53 C234 40,224 33,211 29" fill="none" stroke="#eef6ff" stroke-width="2.2" stroke-linecap="round"/>
-        <!-- Unbroken Single-Piece Panoramic Glass Canopy (Only Front Header & Rear Hatch Seam) -->
-        <path d="M127 91 Q180 77 233 91 L229 170 L225 236 Q180 247 135 236 L131 170 Z" fill="url(#glassRoof)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
-        <path d="M131 93 Q180 81 212 87 L158 238 Q142 236 135 234 L131 170 Z" fill="url(#glassSheen)"/>
-        <path d="M128 124 Q180 116 232 124" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="2"/>
-        <path d="M134 212 Q180 218 226 212" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1"/>
-        <path d="M127 259 Q180 267 233 259" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.1"/>
-        <path d="M126 272 Q180 279 234 272" fill="none" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round" opacity="0.8"/>
+        <ellipse cx="279" cy="187" rx="236" ry="11.5" fill="#000000" fill-opacity="0.85" filter="url(#softShadow)"/>
+        <ellipse cx="279" cy="190" rx="176" ry="3.8" fill="#8b96ab" fill-opacity="0.14" filter="url(#softGlow)"/>
+        <ellipse cx="136" cy="186" rx="45" ry="5.4" fill="#000000" fill-opacity="0.96"/>
+        <ellipse cx="420" cy="186" rx="45" ry="5.4" fill="#000000" fill-opacity="0.96"/>
+        <path d="M160 80 C200 50, 244 29, 294 28 C354 27, 412 44, 470 73 L462 77 C406 49, 350 34, 294 35 C246 36, 204 54, 168 81 Z" fill="#131822" stroke="#b8c2d4" stroke-opacity="0.4" stroke-width="0.7"/>
+        <path d="M39 128 C41 116, 54 105, 76 97 C104 87, 134 82, 164 78 C202 50, 244 31, 294 30 C354 29, 412 46, 468 74 C488 78, 502 78, 511 74 C514 82, 516 95, 517 110 C518 127, 513 146, 500 159 L488 165 L463 166 C461 129, 443 109, 420 109 C397 109, 379 129, 377 167 L179 167 C177 129, 159 109, 136 109 C113 109, 95 129, 93 166 L56 164 L41 160 C40 156, 45 151, 45 144 C44 138, 39 134, 39 128 Z" fill="url(#bodyPaintSuv)" stroke="#ffffff" stroke-opacity="0.38" stroke-width="0.8"/>
+        <path d="M44 121 C74 98, 122 85, 165 79 L472 75 C496 78, 508 78, 513 83 L515 101 C414 97, 256 104, 44 121 Z" fill="url(#upperCrown)"/>
+        <path d="M89 166 C91 125, 111 105, 136 105 C161 105, 181 125, 183 167 L177 167 C175 130, 157 111, 136 111 C115 111, 97 130, 95 166 Z" fill="#181c24"/>
+        <path d="M373 167 C375 125, 395 105, 420 105 C445 105, 465 125, 467 166 L461 166 C459 130, 441 111, 420 111 C399 111, 381 130, 379 167 Z" fill="#181c24"/>
+        <path d="M87 156 C90 121, 110 101, 136 101 C162 101, 181 121, 185 156" fill="none" stroke="#ffffff" stroke-opacity="0.30" stroke-width="1.1"/>
+        <path d="M371 156 C375 121, 394 101, 420 101 C446 101, 465 121, 469 156" fill="none" stroke="#ffffff" stroke-opacity="0.30" stroke-width="1.1"/>
+        <rect x="180" y="159" width="196" height="7.5" fill="#171b23"/>
+        <path d="M44 146 L67 145 L63 152 L43 152 Z" fill="#13161e"/>
+        <path d="M40 158 L74 160 L72 165 L41 162 Z" fill="#171b23"/>
+        <path d="M463 165 L501 147 L515 147 C512 158, 502 164, 490 165 Z" fill="#171b23"/>
+        <path d="M95 166 C97 129, 115 111, 136 111 C157 111, 175 129, 177 167 Z" fill="#07080b"/>
+        <path d="M379 167 C381 129, 399 111, 420 111 C441 111, 459 129, 461 166 Z" fill="#07080b"/>
+        <path d="M184 104 C266 99, 368 94, 510 88" fill="none" stroke="#ffffff" stroke-opacity="0.62" stroke-width="1.25"/>
+        <path d="M184 126 C248 123, 318 121, 370 125 L366 156 L186 156 Z" fill="url(#doorCove)"/>
+        <path d="M185 126 C248 123, 318 121, 370 125" fill="none" stroke="#e2e8f4" stroke-opacity="0.45" stroke-width="0.9"/>
+        <path d="M172 81 C208 53, 248 36, 294 35 C348 34, 402 49, 446 74 C438 79, 424 81, 402 82 L178 86 Z" fill="url(#windowGlass)" stroke="#131720" stroke-width="2.3"/>
+        <path d="M208 76 C210 69, 215 69, 214 81 M268 56 C272 49, 280 50, 279 62 L276 83 M364 58 C368 52, 375 53, 374 64 L371 82" fill="#2c3548" fill-opacity="0.68"/>
+        <path d="M178 80 C212 56, 250 38, 290 36 L262 84 L178 85 Z" fill="url(#windowSheen)"/>
+        <path d="M294 35 L289 84 M394 51 L383 82" stroke="#0f1218" stroke-width="4.6"/>
+        <path d="M172 81 C208 53, 248 36, 294 35 C348 34, 402 49, 446 74" fill="none" stroke="#dfe6f2" stroke-opacity="0.48" stroke-width="0.9"/>
+        <path d="M92 113 L164 78 M188 86 L186 158 M290 84 L289 158 M383 82 C387 110, 382 134, 374 158" fill="none" stroke="#181c24" stroke-opacity="0.52" stroke-width="0.9"/>
+        <path d="M171 106 L187 105 L183 110 L171 109 Z" fill="#14171f" stroke="#d0d8e8" stroke-opacity="0.4" stroke-width="0.5"/>
+        <rect x="261" y="98" width="18" height="3.3" rx="1.5" fill="#14171f"/>
+        <rect x="355" y="95" width="18" height="3.3" rx="1.5" fill="#14171f"/>
+        <path d="M192 80 L186 89 L193 89 Z" fill="#14171f"/>
+        <path d="M181 73 C181 68, 200 68, 202 74 C203 79, 197 81, 185 80 Z" fill="url(#mirrorCap)" stroke="#181c24" stroke-width="0.7"/>
+        <path d="M43 119 C53 108, 71 103, 90 104 C83 112, 66 119, 43 119 Z" fill="#181e2a" stroke="#d5deed" stroke-opacity="0.55" stroke-width="0.7"/>
+        <path d="M45 116 C58 110, 74 106, 88 105" fill="none" stroke="#dff0ff" stroke-width="2.6" stroke-linecap="round" filter="url(#lampBloom)"/>
+        <path d="M45 116 C58 110, 74 106, 88 105" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M514 85 C500 85, 488 89, 483 96 C490 102, 503 103, 516 100 Z" fill="#591218"/>
+        <path d="M514 88 L488 94 L515 98" fill="none" stroke="#ff3b30" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#lampBloom)"/>
+        <path d="M514 88 L488 94 L515 98" fill="none" stroke="#ff9e8f" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <g id="wY_f"></g><g id="wY_r"></g>
       </g>
 
-      <!-- ========== SKIN 2: S (Long Wide-Body Flagship GT Liftback) ========== -->
+      <!-- SKIN 2: GT Sedan S -->
       <g id="carSkin2" style="display:none">
-        <rect x="103" y="52" width="10" height="40" rx="4" fill="#090a0d"/>
-        <rect x="247" y="52" width="10" height="40" rx="4" fill="#090a0d"/>
-        <rect x="101" y="204" width="12" height="42" rx="4" fill="#090a0d"/>
-        <rect x="247" y="204" width="12" height="42" rx="4" fill="#090a0d"/>
-        <path d="M180 14 C216 14,239 29,248 52 C253 66,253 86,250 105 C246 132,246 168,251 196 C255 218,254 242,246 261 C237 280,215 290,180 290 C145 290,123 280,114 261 C106 242,105 218,109 196 C114 168,114 132,110 105 C107 86,107 66,112 52 C121 29,144 14,180 14 Z"
-              fill="url(#paintBody)" stroke="rgba(255,255,255,0.26)" stroke-width="1.2"/>
-        <path d="M180 17 C212 17,233 31,241 54 L234 92 Q180 80 126 92 L119 54 C127 31,148 17,180 17 Z" fill="url(#hoodHighlight)"/>
-        <!-- Characteristic S Front Nose Slot & Muscular Twin Power-Dome Creases -->
-        <path d="M154 18 Q180 15.5 206 18" fill="none" stroke="#111318" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M126 88 C129 58,139 34,153 21 M234 88 C231 58,221 34,207 21" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
-        <path d="M156 84 L162 24 M204 84 L198 24" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="0.9"/>
-        <path d="M115 48 C122 35,134 28,149 25 M245 48 C238 35,226 28,211 25" fill="none" stroke="#eef6ff" stroke-width="2.3" stroke-linecap="round"/>
-        <path d="M110 104 L93 110 C89 112,90 116,95 116 L109 114 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
-        <path d="M250 104 L267 110 C271 112,270 116,265 116 L251 114 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
-        <path d="M124 94 Q180 80 236 94 L231 174 L226 244 Q180 255 134 244 L129 174 Z" fill="url(#glassRoof)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
-        <path d="M128 96 Q180 84 214 90 L156 246 Q140 244 134 242 L129 174 Z" fill="url(#glassSheen)"/>
-        <path d="M125 132 Q180 124 235 132" fill="none" stroke="#363c49" stroke-width="2.6"/>
-        <path d="M128 176 Q180 179 232 176" fill="none" stroke="#363c49" stroke-width="2.8"/>
-        <path d="M124 267 Q180 275 236 267" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.1"/>
-        <path d="M122 281 Q180 288 238 281" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" opacity="0.82"/>
+        <ellipse cx="280" cy="187" rx="248" ry="10.8" fill="#000000" fill-opacity="0.86" filter="url(#softShadow)"/>
+        <ellipse cx="280" cy="190" rx="188" ry="3.8" fill="#8b96ab" fill-opacity="0.14" filter="url(#softGlow)"/>
+        <ellipse cx="128" cy="186" rx="45" ry="5.2" fill="#000000" fill-opacity="0.96"/>
+        <ellipse cx="424" cy="186" rx="45" ry="5.2" fill="#000000" fill-opacity="0.96"/>
+        <path d="M162 92 C204 66, 248 47, 300 46 C360 45, 418 59, 478 85 L470 89 C412 63, 356 51, 300 52 C250 53, 208 70, 170 93 Z" fill="#131822" stroke="#b8c2d4" stroke-opacity="0.4" stroke-width="0.7"/>
+        <path d="M30 140 C32 127, 45 117, 68 109 C100 99, 134 94, 166 91 C206 66, 248 48, 300 47 C360 46, 418 60, 478 86 C496 90, 512 90, 521 87 C525 95, 527 107, 527 121 C527 136, 522 149, 510 159 L496 165 L465 166 C463 130, 446 111, 424 111 C402 111, 385 130, 383 167 L170 168 C168 131, 150 112, 128 112 C106 112, 88 131, 86 167 L44 165 L30 162 C29 158, 34 154, 34 148 C33 144, 30 143, 30 140 Z" fill="url(#bodyPaintSedan)" stroke="#ffffff" stroke-opacity="0.38" stroke-width="0.8"/>
+        <path d="M35 132 C68 108, 118 97, 167 92 L482 88 C506 90, 518 90, 523 95 L525 110 C420 108, 250 115, 35 132 Z" fill="url(#upperCrown)"/>
+        <path d="M29 162 L76 165 L74 168 L28 165 Z" fill="#171b23"/>
+        <rect x="171" y="161" width="211" height="5.5" fill="#171b23"/>
+        <path d="M492 87 L522 85 L523 88 L496 89 Z" fill="#181c24"/>
+        <path d="M488 164 L513 153 L524 153 L506 165 Z" fill="#171b23"/>
+        <path d="M87 167 C89 130, 106 113, 128 113 C150 113, 167 130, 169 168 Z" fill="#07080b"/>
+        <path d="M384 167 C386 129, 403 112, 424 112 C445 112, 462 129, 464 166 Z" fill="#07080b"/>
+        <path d="M82 157 C85 123, 104 105, 128 105 C152 105, 171 123, 174 157" fill="none" stroke="#ffffff" stroke-opacity="0.36" stroke-width="1.15"/>
+        <path d="M379 157 C382 122, 401 104, 424 104 C447 104, 466 122, 469 157" fill="none" stroke="#ffffff" stroke-opacity="0.36" stroke-width="1.15"/>
+        <path d="M175 114 C258 110, 366 105, 518 99" fill="none" stroke="#ffffff" stroke-opacity="0.64" stroke-width="1.25"/>
+        <path d="M176 135 C246 132, 322 131, 376 134 L372 160 L178 161 Z" fill="url(#doorCove)"/>
+        <path d="M177 135 C246 132, 322 131, 376 134" fill="none" stroke="#e2e8f4" stroke-opacity="0.45" stroke-width="0.9"/>
+        <path d="M174 92 C210 69, 252 53, 300 52 C354 51, 406 64, 452 87 C444 92, 428 93, 406 94 L180 96 Z" fill="url(#windowGlass)" stroke="#131720" stroke-width="2.2"/>
+        <path d="M210 86 C212 79, 217 79, 216 91 M272 69 C276 62, 284 63, 283 75 L280 93 M368 71 C372 65, 380 66, 379 77 L376 93" fill="#2c3548" fill-opacity="0.68"/>
+        <path d="M180 91 C216 69, 254 55, 296 53 L266 94 L180 95 Z" fill="url(#windowSheen)"/>
+        <path d="M298 52 L293 95 M398 67 L388 94" stroke="#0f1218" stroke-width="4.4"/>
+        <path d="M174 92 C210 69, 252 53, 300 52 C354 51, 406 64, 452 87" fill="none" stroke="#dfe6f2" stroke-opacity="0.48" stroke-width="0.9"/>
+        <path d="M84 124 L166 91 M186 96 L184 162 M294 95 L293 162 M388 94 C392 120, 387 140, 379 161" fill="none" stroke="#181c24" stroke-opacity="0.52" stroke-width="0.9"/>
+        <path d="M166 115 L182 114 L178 119 L166 118 Z" fill="#14171f" stroke="#d0d8e8" stroke-opacity="0.4" stroke-width="0.5"/>
+        <rect x="262" y="108" width="20" height="2.8" rx="1.3" fill="#14171f" stroke="#d0d8e8" stroke-opacity="0.3" stroke-width="0.4"/>
+        <rect x="358" y="105" width="20" height="2.8" rx="1.3" fill="#14171f" stroke="#d0d8e8" stroke-opacity="0.3" stroke-width="0.4"/>
+        <path d="M192 91 L186 99 L193 99 Z" fill="#14171f"/>
+        <path d="M181 85 C181 80, 200 80, 202 86 C203 90, 197 92, 185 91 Z" fill="url(#mirrorCap)" stroke="#181c24" stroke-width="0.7"/>
+        <path d="M34 130 C44 121, 62 116, 81 117 C74 125, 58 130, 34 130 Z" fill="#181e2a" stroke="#d5deed" stroke-opacity="0.55" stroke-width="0.7"/>
+        <path d="M36 128 L60 122 L79 119" fill="none" stroke="#dff0ff" stroke-width="2.6" stroke-linecap="round" filter="url(#lampBloom)"/>
+        <path d="M36 128 L60 122 L79 119" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M34 150 L58 149 L54 156 L33 156 Z" fill="#13161e"/>
+        <path d="M525 97 C511 97, 499 101, 494 107 C501 112, 514 113, 526 110 Z" fill="#591218"/>
+        <path d="M524 100 L499 105 L525 108" fill="none" stroke="#ff3b30" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" filter="url(#lampBloom)"/>
+        <path d="M524 100 L499 105 L525 108" fill="none" stroke="#ff9e8f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <g id="wS_f"></g><g id="wS_r"></g>
       </g>
 
-      <!-- ========== SKIN 3: X (Full-Size SUV · Helicopter Windshield + Falcon Wing Door Seams) ========== -->
+      <!-- SKIN 3: Falcon SUV X -->
       <g id="carSkin3" style="display:none">
-        <rect x="101" y="54" width="11" height="40" rx="4" fill="#090a0d"/>
-        <rect x="248" y="54" width="11" height="40" rx="4" fill="#090a0d"/>
-        <rect x="100" y="204" width="12" height="42" rx="4" fill="#090a0d"/>
-        <rect x="248" y="204" width="12" height="42" rx="4" fill="#090a0d"/>
-        <path d="M180 15 C218 15,241 31,250 55 C255 70,255 90,253 110 C251 136,251 172,254 200 C257 222,255 245,247 263 C238 281,216 290,180 290 C144 290,122 281,113 263 C105 245,103 222,106 200 C109 172,109 136,107 110 C105 90,105 70,110 55 C119 31,142 15,180 15 Z"
-              fill="url(#paintBody)" stroke="rgba(255,255,255,0.26)" stroke-width="1.2"/>
-        <path d="M180 18 C214 18,235 33,243 56 L237 84 Q180 72 123 84 L117 56 C125 33,146 18,180 18 Z" fill="url(#hoodHighlight)"/>
-        <path d="M154 19 Q180 16.5 206 19" fill="none" stroke="#111318" stroke-width="2" stroke-linecap="round"/>
-        <path d="M114 49 C121 36,133 29,148 26 M246 49 C239 36,227 29,212 26" fill="none" stroke="#eef6ff" stroke-width="2.3" stroke-linecap="round"/>
-        <path d="M107 102 L90 108 C86 110,87 114,92 114 L106 112 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
-        <path d="M253 102 L270 108 C274 110,273 114,268 114 L254 112 Z" fill="#464d5d" stroke="rgba(255,255,255,0.2)" stroke-width="0.85"/>
-        <!-- Panoramic Helicopter Windshield Extending to Overhead B-Pillar + Rear Glass -->
-        <path d="M121 86 Q180 72 239 86 L235 166 L230 244 Q180 255 130 244 L125 166 Z" fill="url(#glassRoof)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
-        <path d="M125 88 Q180 75 218 82 L162 166 L125 166 Z" fill="url(#glassSheen)"/>
-        <!-- B-Pillar Crossbeam behind Panoramic Windshield -->
-        <path d="M110 166 L250 166" fill="none" stroke="#454c5c" stroke-width="3.6"/>
-        <!-- Characteristic X Falcon Wing Rear Door Roof Hinge Seams -->
-        <path d="M148 166 L148 224 L110 224 M212 166 L212 224 L250 224" fill="none" stroke="rgba(255,255,255,0.26)" stroke-width="1.25"/>
-        <rect x="153" y="173" width="16" height="44" rx="4" fill="#0b0d12" stroke="rgba(255,255,255,0.14)" stroke-width="0.8"/>
-        <rect x="191" y="173" width="16" height="44" rx="4" fill="#0b0d12" stroke="rgba(255,255,255,0.14)" stroke-width="0.8"/>
-        <path d="M123 266 Q180 274 237 266" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.1"/>
-        <path d="M122 281 Q180 288 238 281" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" opacity="0.82"/>
+        <ellipse cx="280" cy="187" rx="250" ry="12" fill="#000000" fill-opacity="0.86" filter="url(#softShadow)"/>
+        <ellipse cx="280" cy="190" rx="190" ry="4" fill="#8b96ab" fill-opacity="0.14" filter="url(#softGlow)"/>
+        <ellipse cx="127" cy="186" rx="47" ry="5.6" fill="#000000" fill-opacity="0.96"/>
+        <ellipse cx="425" cy="186" rx="47" ry="5.6" fill="#000000" fill-opacity="0.96"/>
+        <path d="M150 76 C192 44, 238 21, 292 20 C356 19, 418 37, 482 67 L474 71 C412 42, 354 26, 292 27 C240 28, 196 48, 158 77 Z" fill="#161f30" stroke="#c0cae0" stroke-opacity="0.45" stroke-width="0.8"/>
+        <path d="M29 130 C31 115, 43 102, 66 94 C96 83, 128 78, 156 74 C196 44, 240 23, 292 22 C356 21, 418 39, 480 68 C498 72, 512 72, 522 69 C526 78, 528 93, 529 110 C530 128, 525 146, 510 159 L496 165 L469 166 C467 127, 448 106, 425 106 C402 106, 383 127, 381 167 L171 167 C169 127, 150 106, 127 106 C104 106, 85 127, 83 166 L44 164 L30 159 C29 154, 34 149, 34 142 C33 136, 29 134, 29 130 Z" fill="url(#bodyPaintSuv)" stroke="#ffffff" stroke-opacity="0.38" stroke-width="0.8"/>
+        <path d="M498 68 L527 65 L528 69 L503 71 Z" fill="#3b4252" stroke="#e2e8f4" stroke-opacity="0.5" stroke-width="0.7"/>
+        <path d="M35 119 C66 95, 116 82, 157 75 L484 70 C506 73, 519 73, 524 79 L527 97 C422 93, 250 101, 35 119 Z" fill="url(#upperCrown)"/>
+        <path d="M79 166 C81 123, 102 102, 127 102 C152 102, 173 123, 175 167 L169 167 C167 128, 149 108, 127 108 C105 108, 87 128, 85 166 Z" fill="#181c24"/>
+        <path d="M377 167 C379 123, 400 102, 425 102 C450 102, 471 123, 473 166 L467 166 C465 128, 447 108, 425 108 C403 108, 385 128, 383 167 Z" fill="#181c24"/>
+        <path d="M77 155 C80 119, 101 98, 127 98 C153 98, 174 119, 177 155" fill="none" stroke="#ffffff" stroke-opacity="0.32" stroke-width="1.15"/>
+        <path d="M375 155 C378 119, 399 98, 425 98 C451 98, 472 119, 475 155" fill="none" stroke="#ffffff" stroke-opacity="0.32" stroke-width="1.15"/>
+        <rect x="172" y="158" width="208" height="8.5" fill="#171b23"/>
+        <path d="M30 156 L66 159 L64 164 L31 161 Z" fill="#171b23"/>
+        <path d="M469 165 L510 147 L527 147 C524 158, 514 164, 500 165 Z" fill="#171b23"/>
+        <path d="M85 166 C87 127, 105 108, 127 108 C149 108, 167 127, 169 167 Z" fill="#07080b"/>
+        <path d="M383 167 C385 127, 403 108, 425 108 C447 108, 465 127, 467 166 Z" fill="#07080b"/>
+        <path d="M174 100 C260 95, 368 90, 522 84" fill="none" stroke="#ffffff" stroke-opacity="0.64" stroke-width="1.25"/>
+        <path d="M176 122 C246 119, 322 118, 375 122 L371 154 L178 155 Z" fill="url(#doorCove)"/>
+        <path d="M177 122 C246 119, 322 118, 375 122" fill="none" stroke="#e2e8f4" stroke-opacity="0.45" stroke-width="0.9"/>
+        <path d="M166 77 C204 48, 246 28, 294 27 C354 26, 410 43, 456 69 C446 75, 430 77, 406 78 L172 82 Z" fill="url(#windowGlass)" stroke="#131720" stroke-width="2.3"/>
+        <path d="M204 72 C206 65, 211 65, 210 77 M266 50 C270 43, 278 44, 277 56 L274 79 M366 52 C370 46, 377 47, 376 58 L373 78" fill="#2c3548" fill-opacity="0.68"/>
+        <path d="M172 76 C208 49, 248 30, 290 28 L260 80 L172 81 Z" fill="url(#windowSheen)"/>
+        <path d="M292 27 L287 80 M398 44 L388 79" stroke="#0f1218" stroke-width="4.6"/>
+        <path d="M166 77 C204 48, 246 28, 294 27 C354 26, 410 43, 456 69" fill="none" stroke="#dfe6f2" stroke-opacity="0.48" stroke-width="0.9"/>
+        <path d="M82 110 L156 74 M180 82 L178 157 M288 22 L287 157 M398 43 L388 79 C392 108, 386 132, 378 157" fill="none" stroke="#181c24" stroke-opacity="0.58" stroke-width="1.0"/>
+        <path d="M165 103 L181 102 L177 107 L165 106 Z" fill="#14171f" stroke="#d0d8e8" stroke-opacity="0.4" stroke-width="0.5"/>
+        <rect x="267" y="94" width="16" height="3.2" rx="1.2" fill="#14171f" stroke="#d0d8e8" stroke-opacity="0.3" stroke-width="0.4"/>
+        <rect x="291" y="94" width="16" height="3.2" rx="1.2" fill="#14171f" stroke="#d0d8e8" stroke-opacity="0.3" stroke-width="0.4"/>
+        <path d="M186 76 L180 85 L187 85 Z" fill="#14171f"/>
+        <path d="M175 69 C175 64, 194 64, 196 70 C197 75, 191 77, 179 76 Z" fill="url(#mirrorCap)" stroke="#181c24" stroke-width="0.7"/>
+        <path d="M33 115 C43 106, 61 101, 80 102 C73 110, 57 115, 33 115 Z" fill="#181e2a" stroke="#d5deed" stroke-opacity="0.55" stroke-width="0.7"/>
+        <path d="M35 113 L60 106 L78 104" fill="none" stroke="#dff0ff" stroke-width="2.6" stroke-linecap="round" filter="url(#lampBloom)"/>
+        <path d="M35 113 L60 106 L78 104" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M33 142 L56 141 L52 149 L32 149 Z" fill="#13161e"/>
+        <path d="M526 81 C512 81, 500 85, 495 91 C502 97, 515 98, 528 95 Z" fill="#591218"/>
+        <path d="M525 84 L500 90 L526 93" fill="none" stroke="#ff3b30" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#lampBloom)"/>
+        <path d="M525 84 L500 90 L526 93" fill="none" stroke="#ff9e8f" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <g id="wX_f"></g><g id="wX_r"></g>
       </g>
 
-      <ellipse id="heroHeatAura" cx="180" cy="164" rx="42" ry="58" fill="url(#cabinWarmAura)" opacity="0"/>
+      <ellipse id="heroHeatAura" cx="285" cy="76" rx="96" ry="28" fill="url(#heatCabinGlow)" opacity="0"/>
     </svg>
   </div>
 
@@ -1605,7 +1694,52 @@ async function apiSet(params, toastMsg) {
       body: new URLSearchParams(params).toString()
     });
     if (toastMsg) showToast(toastMsg);
-    fetchState();
+    // Generate precision 10-spoke 3D machined turbine wheels for all 4 studio side-profile cars
+function buildTurbineWheel(cx, cy, tireR, rimR, redCal) {
+  let s = `<circle cx="${cx}" cy="${cy}" r="${tireR}" fill="#0e1015"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${(tireR-2.4).toFixed(1)}" fill="none" stroke="#282d38" stroke-width="2.8" stroke-opacity="0.75"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${(tireR-0.5).toFixed(1)}" fill="none" stroke="#3c4352" stroke-width="0.7" stroke-opacity="0.55"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${rimR}" fill="#0a0c10" stroke="#7d879b" stroke-width="1.2"/>`;
+  const rr = (rimR * 0.72);
+  const calX = cx + rr * 0.62, calY = cy - rr * 0.34;
+  const calCol = redCal ? '#e03528' : '#8e97a8';
+  s += `<circle cx="${cx}" cy="${cy}" r="${rr.toFixed(1)}" fill="none" stroke="#858fa3" stroke-width="5.2" stroke-opacity="0.75"/>` +
+       `<circle cx="${cx}" cy="${cy}" r="${(rr-2.8).toFixed(1)}" fill="none" stroke="#181b22" stroke-width="0.9"/>` +
+       `<path d="M${(calX-3).toFixed(1)} ${(calY-6.5).toFixed(1)} C${(calX+4.5).toFixed(1)} ${(calY-4.5).toFixed(1)}, ${(calX+6.5).toFixed(1)} ${(calY+5).toFixed(1)}, ${(calX+1).toFixed(1)} ${(calY+9.5).toFixed(1)} L${(calX-4).toFixed(1)} ${(calY+6).toFixed(1)} Z" fill="${calCol}" stroke="#ffffff" stroke-opacity="0.3" stroke-width="0.6"/>`;
+  const inR = 5.8, outR = rimR - 1.3;
+  for (let i = 0; i < 10; i++) {
+    const a0 = i*36*Math.PI/180, a1 = (i*36+11)*Math.PI/180, a2 = (i*36+21)*Math.PI/180, a3 = (i*36+14)*Math.PI/180, am = (i*36+14.5)*Math.PI/180;
+    const x0 = cx + inR*Math.cos(a0), y0 = cy + inR*Math.sin(a0);
+    const x1 = cx + outR*Math.cos(a1), y1 = cy + outR*Math.sin(a1);
+    const x2 = cx + outR*Math.cos(a2), y2 = cy + outR*Math.sin(a2);
+    const x3 = cx + inR*Math.cos(a3), y3 = cy + inR*Math.sin(a3);
+    const xm = cx + outR*Math.cos(am), ym = cy + outR*Math.sin(am);
+    s += `<polygon points="${x0.toFixed(1)},${y0.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} ${x3.toFixed(1)},${y3.toFixed(1)}" fill="#303644"/>` +
+         `<polygon points="${x0.toFixed(1)},${y0.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)} ${xm.toFixed(1)},${ym.toFixed(1)}" fill="#bcc6d8" fill-opacity="0.80"/>`;
+  }
+  s += `<circle cx="${cx}" cy="${cy}" r="${(rimR-0.6).toFixed(1)}" fill="none" stroke="#d5ddeb" stroke-opacity="0.62" stroke-width="1.1"/>` +
+       `<circle cx="${cx}" cy="${cy}" r="6.2" fill="#2d323e" stroke="#9aa3b5" stroke-opacity="0.5" stroke-width="0.7"/>` +
+       `<circle cx="${cx}" cy="${cy}" r="2.1" fill="#171a22" stroke="#7f889a" stroke-opacity="0.45" stroke-width="0.5"/>`;
+  for (let i = 0; i < 5; i++) {
+    const la = (i*72 + 18) * Math.PI / 180;
+    s += `<circle cx="${(cx + 3.9*Math.cos(la)).toFixed(1)}" cy="${(cy + 3.9*Math.sin(la)).toFixed(1)}" r="0.85" fill="#12151c"/>`;
+  }
+  return s;
+}
+(function initStudioWheels() {
+  const specs = [
+    ['w3_f',138,153,33.5,23.8,false], ['w3_r',416,153,33.5,23.8,false],
+    ['wY_f',136,151,35.2,25.0,false], ['wY_r',420,151,35.2,25.0,false],
+    ['wS_f',128,151.5,34.5,25.4,true], ['wS_r',424,151.5,34.5,25.4,true],
+    ['wX_f',127,149.5,36.6,26.6,true], ['wX_r',425,149.5,36.6,26.6,true]
+  ];
+  specs.forEach(([id,cx,cy,tr,rr,rc]) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = buildTurbineWheel(cx,cy,tr,rr,rc);
+  });
+})();
+
+fetchState();
   } catch (e) {
     showToast('连接超时，请检查网关网络');
   }
@@ -1695,7 +1829,52 @@ async function selectSkin(sk) {
     body: new URLSearchParams({skin: sk}).toString()
   });
   showToast('已切换：' + names[sk]);
-  fetchState();
+  // Generate precision 10-spoke 3D machined turbine wheels for all 4 studio side-profile cars
+function buildTurbineWheel(cx, cy, tireR, rimR, redCal) {
+  let s = `<circle cx="${cx}" cy="${cy}" r="${tireR}" fill="#0e1015"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${(tireR-2.4).toFixed(1)}" fill="none" stroke="#282d38" stroke-width="2.8" stroke-opacity="0.75"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${(tireR-0.5).toFixed(1)}" fill="none" stroke="#3c4352" stroke-width="0.7" stroke-opacity="0.55"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${rimR}" fill="#0a0c10" stroke="#7d879b" stroke-width="1.2"/>`;
+  const rr = (rimR * 0.72);
+  const calX = cx + rr * 0.62, calY = cy - rr * 0.34;
+  const calCol = redCal ? '#e03528' : '#8e97a8';
+  s += `<circle cx="${cx}" cy="${cy}" r="${rr.toFixed(1)}" fill="none" stroke="#858fa3" stroke-width="5.2" stroke-opacity="0.75"/>` +
+       `<circle cx="${cx}" cy="${cy}" r="${(rr-2.8).toFixed(1)}" fill="none" stroke="#181b22" stroke-width="0.9"/>` +
+       `<path d="M${(calX-3).toFixed(1)} ${(calY-6.5).toFixed(1)} C${(calX+4.5).toFixed(1)} ${(calY-4.5).toFixed(1)}, ${(calX+6.5).toFixed(1)} ${(calY+5).toFixed(1)}, ${(calX+1).toFixed(1)} ${(calY+9.5).toFixed(1)} L${(calX-4).toFixed(1)} ${(calY+6).toFixed(1)} Z" fill="${calCol}" stroke="#ffffff" stroke-opacity="0.3" stroke-width="0.6"/>`;
+  const inR = 5.8, outR = rimR - 1.3;
+  for (let i = 0; i < 10; i++) {
+    const a0 = i*36*Math.PI/180, a1 = (i*36+11)*Math.PI/180, a2 = (i*36+21)*Math.PI/180, a3 = (i*36+14)*Math.PI/180, am = (i*36+14.5)*Math.PI/180;
+    const x0 = cx + inR*Math.cos(a0), y0 = cy + inR*Math.sin(a0);
+    const x1 = cx + outR*Math.cos(a1), y1 = cy + outR*Math.sin(a1);
+    const x2 = cx + outR*Math.cos(a2), y2 = cy + outR*Math.sin(a2);
+    const x3 = cx + inR*Math.cos(a3), y3 = cy + inR*Math.sin(a3);
+    const xm = cx + outR*Math.cos(am), ym = cy + outR*Math.sin(am);
+    s += `<polygon points="${x0.toFixed(1)},${y0.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} ${x3.toFixed(1)},${y3.toFixed(1)}" fill="#303644"/>` +
+         `<polygon points="${x0.toFixed(1)},${y0.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)} ${xm.toFixed(1)},${ym.toFixed(1)}" fill="#bcc6d8" fill-opacity="0.80"/>`;
+  }
+  s += `<circle cx="${cx}" cy="${cy}" r="${(rimR-0.6).toFixed(1)}" fill="none" stroke="#d5ddeb" stroke-opacity="0.62" stroke-width="1.1"/>` +
+       `<circle cx="${cx}" cy="${cy}" r="6.2" fill="#2d323e" stroke="#9aa3b5" stroke-opacity="0.5" stroke-width="0.7"/>` +
+       `<circle cx="${cx}" cy="${cy}" r="2.1" fill="#171a22" stroke="#7f889a" stroke-opacity="0.45" stroke-width="0.5"/>`;
+  for (let i = 0; i < 5; i++) {
+    const la = (i*72 + 18) * Math.PI / 180;
+    s += `<circle cx="${(cx + 3.9*Math.cos(la)).toFixed(1)}" cy="${(cy + 3.9*Math.sin(la)).toFixed(1)}" r="0.85" fill="#12151c"/>`;
+  }
+  return s;
+}
+(function initStudioWheels() {
+  const specs = [
+    ['w3_f',138,153,33.5,23.8,false], ['w3_r',416,153,33.5,23.8,false],
+    ['wY_f',136,151,35.2,25.0,false], ['wY_r',420,151,35.2,25.0,false],
+    ['wS_f',128,151.5,34.5,25.4,true], ['wS_r',424,151.5,34.5,25.4,true],
+    ['wX_f',127,149.5,36.6,26.6,true], ['wX_r',425,149.5,36.6,26.6,true]
+  ];
+  specs.forEach(([id,cx,cy,tr,rr,rc]) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = buildTurbineWheel(cx,cy,tr,rr,rc);
+  });
+})();
+
+fetchState();
 }
 
 async function selectProfile(p) {
@@ -1707,7 +1886,52 @@ async function selectProfile(p) {
     body: new URLSearchParams({profile: p}).toString()
   });
   showToast('已切换：' + names[p]);
-  fetchState();
+  // Generate precision 10-spoke 3D machined turbine wheels for all 4 studio side-profile cars
+function buildTurbineWheel(cx, cy, tireR, rimR, redCal) {
+  let s = `<circle cx="${cx}" cy="${cy}" r="${tireR}" fill="#0e1015"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${(tireR-2.4).toFixed(1)}" fill="none" stroke="#282d38" stroke-width="2.8" stroke-opacity="0.75"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${(tireR-0.5).toFixed(1)}" fill="none" stroke="#3c4352" stroke-width="0.7" stroke-opacity="0.55"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${rimR}" fill="#0a0c10" stroke="#7d879b" stroke-width="1.2"/>`;
+  const rr = (rimR * 0.72);
+  const calX = cx + rr * 0.62, calY = cy - rr * 0.34;
+  const calCol = redCal ? '#e03528' : '#8e97a8';
+  s += `<circle cx="${cx}" cy="${cy}" r="${rr.toFixed(1)}" fill="none" stroke="#858fa3" stroke-width="5.2" stroke-opacity="0.75"/>` +
+       `<circle cx="${cx}" cy="${cy}" r="${(rr-2.8).toFixed(1)}" fill="none" stroke="#181b22" stroke-width="0.9"/>` +
+       `<path d="M${(calX-3).toFixed(1)} ${(calY-6.5).toFixed(1)} C${(calX+4.5).toFixed(1)} ${(calY-4.5).toFixed(1)}, ${(calX+6.5).toFixed(1)} ${(calY+5).toFixed(1)}, ${(calX+1).toFixed(1)} ${(calY+9.5).toFixed(1)} L${(calX-4).toFixed(1)} ${(calY+6).toFixed(1)} Z" fill="${calCol}" stroke="#ffffff" stroke-opacity="0.3" stroke-width="0.6"/>`;
+  const inR = 5.8, outR = rimR - 1.3;
+  for (let i = 0; i < 10; i++) {
+    const a0 = i*36*Math.PI/180, a1 = (i*36+11)*Math.PI/180, a2 = (i*36+21)*Math.PI/180, a3 = (i*36+14)*Math.PI/180, am = (i*36+14.5)*Math.PI/180;
+    const x0 = cx + inR*Math.cos(a0), y0 = cy + inR*Math.sin(a0);
+    const x1 = cx + outR*Math.cos(a1), y1 = cy + outR*Math.sin(a1);
+    const x2 = cx + outR*Math.cos(a2), y2 = cy + outR*Math.sin(a2);
+    const x3 = cx + inR*Math.cos(a3), y3 = cy + inR*Math.sin(a3);
+    const xm = cx + outR*Math.cos(am), ym = cy + outR*Math.sin(am);
+    s += `<polygon points="${x0.toFixed(1)},${y0.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} ${x3.toFixed(1)},${y3.toFixed(1)}" fill="#303644"/>` +
+         `<polygon points="${x0.toFixed(1)},${y0.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)} ${xm.toFixed(1)},${ym.toFixed(1)}" fill="#bcc6d8" fill-opacity="0.80"/>`;
+  }
+  s += `<circle cx="${cx}" cy="${cy}" r="${(rimR-0.6).toFixed(1)}" fill="none" stroke="#d5ddeb" stroke-opacity="0.62" stroke-width="1.1"/>` +
+       `<circle cx="${cx}" cy="${cy}" r="6.2" fill="#2d323e" stroke="#9aa3b5" stroke-opacity="0.5" stroke-width="0.7"/>` +
+       `<circle cx="${cx}" cy="${cy}" r="2.1" fill="#171a22" stroke="#7f889a" stroke-opacity="0.45" stroke-width="0.5"/>`;
+  for (let i = 0; i < 5; i++) {
+    const la = (i*72 + 18) * Math.PI / 180;
+    s += `<circle cx="${(cx + 3.9*Math.cos(la)).toFixed(1)}" cy="${(cy + 3.9*Math.sin(la)).toFixed(1)}" r="0.85" fill="#12151c"/>`;
+  }
+  return s;
+}
+(function initStudioWheels() {
+  const specs = [
+    ['w3_f',138,153,33.5,23.8,false], ['w3_r',416,153,33.5,23.8,false],
+    ['wY_f',136,151,35.2,25.0,false], ['wY_r',420,151,35.2,25.0,false],
+    ['wS_f',128,151.5,34.5,25.4,true], ['wS_r',424,151.5,34.5,25.4,true],
+    ['wX_f',127,149.5,36.6,26.6,true], ['wX_r',425,149.5,36.6,26.6,true]
+  ];
+  specs.forEach(([id,cx,cy,tr,rr,rc]) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = buildTurbineWheel(cx,cy,tr,rr,rc);
+  });
+})();
+
+fetchState();
 }
 
 function toggleLocalWifiHide() {
@@ -2105,6 +2329,51 @@ async function fetchState() {
     if (r.ok) render(await r.json());
   } catch (e) {}
 }
+
+// Generate precision 10-spoke 3D machined turbine wheels for all 4 studio side-profile cars
+function buildTurbineWheel(cx, cy, tireR, rimR, redCal) {
+  let s = `<circle cx="${cx}" cy="${cy}" r="${tireR}" fill="#0e1015"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${(tireR-2.4).toFixed(1)}" fill="none" stroke="#282d38" stroke-width="2.8" stroke-opacity="0.75"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${(tireR-0.5).toFixed(1)}" fill="none" stroke="#3c4352" stroke-width="0.7" stroke-opacity="0.55"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${rimR}" fill="#0a0c10" stroke="#7d879b" stroke-width="1.2"/>`;
+  const rr = (rimR * 0.72);
+  const calX = cx + rr * 0.62, calY = cy - rr * 0.34;
+  const calCol = redCal ? '#e03528' : '#8e97a8';
+  s += `<circle cx="${cx}" cy="${cy}" r="${rr.toFixed(1)}" fill="none" stroke="#858fa3" stroke-width="5.2" stroke-opacity="0.75"/>` +
+       `<circle cx="${cx}" cy="${cy}" r="${(rr-2.8).toFixed(1)}" fill="none" stroke="#181b22" stroke-width="0.9"/>` +
+       `<path d="M${(calX-3).toFixed(1)} ${(calY-6.5).toFixed(1)} C${(calX+4.5).toFixed(1)} ${(calY-4.5).toFixed(1)}, ${(calX+6.5).toFixed(1)} ${(calY+5).toFixed(1)}, ${(calX+1).toFixed(1)} ${(calY+9.5).toFixed(1)} L${(calX-4).toFixed(1)} ${(calY+6).toFixed(1)} Z" fill="${calCol}" stroke="#ffffff" stroke-opacity="0.3" stroke-width="0.6"/>`;
+  const inR = 5.8, outR = rimR - 1.3;
+  for (let i = 0; i < 10; i++) {
+    const a0 = i*36*Math.PI/180, a1 = (i*36+11)*Math.PI/180, a2 = (i*36+21)*Math.PI/180, a3 = (i*36+14)*Math.PI/180, am = (i*36+14.5)*Math.PI/180;
+    const x0 = cx + inR*Math.cos(a0), y0 = cy + inR*Math.sin(a0);
+    const x1 = cx + outR*Math.cos(a1), y1 = cy + outR*Math.sin(a1);
+    const x2 = cx + outR*Math.cos(a2), y2 = cy + outR*Math.sin(a2);
+    const x3 = cx + inR*Math.cos(a3), y3 = cy + inR*Math.sin(a3);
+    const xm = cx + outR*Math.cos(am), ym = cy + outR*Math.sin(am);
+    s += `<polygon points="${x0.toFixed(1)},${y0.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} ${x3.toFixed(1)},${y3.toFixed(1)}" fill="#303644"/>` +
+         `<polygon points="${x0.toFixed(1)},${y0.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)} ${xm.toFixed(1)},${ym.toFixed(1)}" fill="#bcc6d8" fill-opacity="0.80"/>`;
+  }
+  s += `<circle cx="${cx}" cy="${cy}" r="${(rimR-0.6).toFixed(1)}" fill="none" stroke="#d5ddeb" stroke-opacity="0.62" stroke-width="1.1"/>` +
+       `<circle cx="${cx}" cy="${cy}" r="6.2" fill="#2d323e" stroke="#9aa3b5" stroke-opacity="0.5" stroke-width="0.7"/>` +
+       `<circle cx="${cx}" cy="${cy}" r="2.1" fill="#171a22" stroke="#7f889a" stroke-opacity="0.45" stroke-width="0.5"/>`;
+  for (let i = 0; i < 5; i++) {
+    const la = (i*72 + 18) * Math.PI / 180;
+    s += `<circle cx="${(cx + 3.9*Math.cos(la)).toFixed(1)}" cy="${(cy + 3.9*Math.sin(la)).toFixed(1)}" r="0.85" fill="#12151c"/>`;
+  }
+  return s;
+}
+(function initStudioWheels() {
+  const specs = [
+    ['w3_f',138,153,33.5,23.8,false], ['w3_r',416,153,33.5,23.8,false],
+    ['wY_f',136,151,35.2,25.0,false], ['wY_r',420,151,35.2,25.0,false],
+    ['wS_f',128,151.5,34.5,25.4,true], ['wS_r',424,151.5,34.5,25.4,true],
+    ['wX_f',127,149.5,36.6,26.6,true], ['wX_r',425,149.5,36.6,26.6,true]
+  ];
+  specs.forEach(([id,cx,cy,tr,rr,rc]) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = buildTurbineWheel(cx,cy,tr,rr,rc);
+  });
+})();
 
 fetchState();
 setInterval(fetchState, 500);
