@@ -249,7 +249,8 @@ private:
     j += "\"nag\":" + String(c.nagKiller ? 1 : 0) + ",";
     j += "\"blinker\":" + String(c.autoBlinker ? 1 : 0) + ",";
     j += "\"contAp\":" + String(c.continuousAp ? 1 : 0) + ",";
-    j += "\"tlssc\":" + String(c.apTierMode ? 1 : 0) + ",";
+    j += "\"eap22\":" + String((c.apTierMode & 2U) ? 1 : 0) + ",";
+    j += "\"tlssc\":" + String((c.apTierMode & 1U) ? 1 : 0) + ",";
     j += "\"tlHwy\":" + String(c.tlsscHighwayBlock ? 1 : 0) + ",";
     j += "\"tlNoa\":" + String(c.tlsscNoaBlock ? 1 : 0) + ",";
     j += "\"dmsOff\":" + String(c.dmsSuppress ? 1 : 0) + ",";

@@ -36,9 +36,10 @@ inline const char* applySetting(AppConfig& c, const char* key, const char* value
   }
   if (!strcmp(key,"pedal") || !strcmp(key,"brkMode") || !strcmp(key,"apChill") ||
       !strcmp(key,"nag") || !strcmp(key,"blinker") || !strcmp(key,"contAp") ||
-      !strcmp(key,"lane") || !strcmp(key,"tlssc") || !strcmp(key,"tlHwy") ||
-      !strcmp(key,"tlNoa") || !strcmp(key,"dmsOff") || !strcmp(key,"fsdViz") ||
-      !strcmp(key,"vizPause") || !strcmp(key,"sum85") || !strcmp(key,"fbRst")) {
+      !strcmp(key,"lane") || !strcmp(key,"eap22") || !strcmp(key,"tlssc") ||
+      !strcmp(key,"tlHwy") || !strcmp(key,"tlNoa") || !strcmp(key,"dmsOff") ||
+      !strcmp(key,"fsdViz") || !strcmp(key,"vizPause") || !strcmp(key,"sum85") ||
+      !strcmp(key,"fbRst")) {
     if (!c.driveEnabled()) return "请先开启辅助增强";
     if (!strcmp(key,"pedal")) {
       if (!parseNumber(value,-1,2,n)) return bad;
@@ -53,12 +54,13 @@ inline const char* applySetting(AppConfig& c, const char* key, const char* value
       else if (!strcmp(key,"blinker")) c.autoBlinker=n;
       else if (!strcmp(key,"contAp")) c.continuousAp=n;
       else if (!strcmp(key,"lane")) { c.autoBlinker=n; c.continuousAp=n; }
-      else if (!strcmp(key,"tlssc")) c.apTierMode=n ? 1 : 0;
+      else if (!strcmp(key,"eap22")) c.apTierMode = n ? (c.apTierMode | 2U) : (c.apTierMode & ~2U);
+      else if (!strcmp(key,"tlssc")) c.apTierMode = n ? (c.apTierMode | 1U) : (c.apTierMode & ~1U);
       else if (!strcmp(key,"tlHwy")) {
-        if (n && !c.apTierMode) return "请先开启红绿灯识别";
+        if (n && !(c.apTierMode & 1U)) return "请先开启红绿灯识别";
         c.tlsscHighwayBlock=n;
       } else if (!strcmp(key,"tlNoa")) {
-        if (n && !c.apTierMode) return "请先开启红绿灯识别";
+        if (n && !(c.apTierMode & 1U)) return "请先开启红绿灯识别";
         c.tlsscNoaBlock=n;
       } else if (!strcmp(key,"dmsOff")) c.dmsSuppress=n;
       else if (!strcmp(key,"fsdViz")) c.fsdViz=n;

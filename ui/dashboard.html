@@ -944,8 +944,8 @@ button:disabled { cursor: default; }
       <div class="list-card">
         <div class="ctrl-row">
           <div>
-            <div class="c-title">开启辅助增强 (EAP 总开关)</div>
-            <div class="c-desc">打开后激活 EAP 增强辅助（导航变道/召唤/泊车）并解锁下方驾驶功能；关闭时停止所有驾驶辅助报文，保留子项记忆。</div>
+            <div class="c-title">开启辅助增强 (总开关)</div>
+            <div class="c-desc">打开后解锁下方驾驶辅助功能（本身不改写 0x331，基础 AP 使用免接管/变道恢复不会引起重启）；关闭时停止全部驾驶报文并保留子项记忆。</div>
           </div>
           <button id="swAssist" class="tswitch" role="switch" aria-label="开启辅助增强" aria-checked="false" disabled onclick="toggleAssist()"></button>
         </div>
@@ -953,6 +953,13 @@ button:disabled { cursor: default; }
 
       <div class="sec-label" id="driveHeading">请先开启「开启辅助增强」</div>
       <div class="list-card">
+        <div id="rowEap22" class="ctrl-row">
+          <div>
+            <div class="c-title">解锁 EAP 增强辅助 (2+2)</div>
+            <div class="c-desc">改写 0x331 解锁高速导航变道 (NOA)、召唤与自动泊车；仅用免接管或变道自动恢复时无需开启，避免冷启动重启</div>
+          </div>
+          <button id="swEap22" class="tswitch" role="switch" aria-label="解锁 EAP 2+2" onclick="toggleDriveBool('eap22', 'EAP 增强辅助 (2+2)')"></button>
+        </div>
         <div id="rowNag" class="ctrl-row">
           <div>
             <div class="c-title">免接管 (柔和扭矩脉冲)</div>
@@ -1009,7 +1016,7 @@ button:disabled { cursor: default; }
         <div id="rowFsdViz" class="ctrl-row">
           <div>
             <div class="c-title">开启扩展道路感知渲染</div>
-            <div class="c-desc">激活车机更丰富的周边道路元素可视化渲染</div>
+            <div class="c-desc">仅置位纯渲染位 bit 37（不置位 FSD 行为位 bit 46），避免阻断普通 AP 激活</div>
           </div>
           <button id="swFsdViz" class="tswitch" role="switch" aria-label="扩展道路感知渲染" onclick="toggleDriveBool('fsdViz', '扩展道路渲染')"></button>
         </div>
@@ -1726,7 +1733,7 @@ let pinFormDirty  = false;
 let pendingWfHide = 0;
 
 const $ = id => document.getElementById(id);
-const driveKeys = ['apChill','pedal','brkMode','nag','blinker','contAp','lane','tlssc','tlHwy','tlNoa','dmsOff','fsdViz','vizPause','sum85','fbRst'];
+const driveKeys = ['apChill','pedal','brkMode','nag','blinker','contAp','lane','eap22','tlssc','tlHwy','tlNoa','dmsOff','fsdViz','vizPause','sum85','fbRst'];
 let writing = false;
 let reading = false;
 let generation = 0;
@@ -1753,7 +1760,7 @@ const MOCK_STATE = {
     {name:"PARTY", port:3, txPin:26, rxPin:27, rx:9650, tx:0, blk:0, fresh:1, age:25, off:0, ok:1}
   ],
   cfg: {
-    profile: 0, mdlOk: 1, skin: 1, assist: 0, nag: 0, blinker: 0, contAp: 0, tlssc: 0, tlHwy: 1, tlNoa: 1,
+    profile: 0, mdlOk: 1, skin: 1, assist: 0, eap22: 0, nag: 0, blinker: 0, contAp: 0, tlssc: 0, tlHwy: 1, tlNoa: 1,
     dmsOff: 0, fsdViz: 0, vizPause: 1, fbRst: 1, apChill: 0, pedal: -1, brkMode: 0, sum85: 0, noa: 0,
     wHeat: -1, sHeat: [-1,-1,-1,-1,-1], htOn: 0, bPre: 0, bTgt: 35,
     txPins: [20,22,26], rxPins: [21,23,27],
@@ -2233,6 +2240,7 @@ function render(d) {
   setSw('swAssist', active);
   $('swAssist').disabled = $('swHtOn').disabled = $('drvTgtRange').disabled = !c.mdlOk;
   const options = [];
+  if (c.eap22) options.push('EAP 2+2');
   if (c.nag) options.push('免接管');
   if (c.blinker) options.push('自动超车');
   if (c.contAp) options.push('变道恢复');
@@ -2255,6 +2263,7 @@ function render(d) {
     const r = $(rowId);
     if (r) r.classList.toggle('is-locked', !unlocked);
   };
+  setDriveRow('rowEap22', 'swEap22', c.eap22, active);
   setDriveRow('rowNag', 'swNag', c.nag, active);
   setDriveRow('rowBlinker', 'swBlinker', c.blinker, active);
   setDriveRow('rowContAp', 'swContAp', c.contAp, active);

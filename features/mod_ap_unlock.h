@@ -22,9 +22,9 @@ public:
       return;
     }
 
-    // 1. EAP 2+2 tier override on CHASSIS (0x331 = 0x12) — ONLY from genuine live template
+    // 1. Optional EAP 2+2 tier override on CHASSIS (0x331 = 0x12) — ONLY when eap22 bit (0x02) is ON
     if (id == 0x331 && dlc >= 6 && dlc <= 8) {
-      if (d[0] != 0x12U) {
+      if ((gConfig.cfg.apTierMode & 0x02U) && d[0] != 0x12U) {
         send331Override(d, dlc, 0x12U);
         _last331BurstMs = nowMs;
       }
@@ -84,8 +84,8 @@ public:
       }
     }
 
-    // 100 ms periodic EAP 0x331 override on CHASSIS — strictly requires live stock template
-    if (gState.f331_apTier.valid && (nowMs - _last331BurstMs >= 100)) {
+    // 100 ms periodic EAP 0x331 override on CHASSIS — ONLY when eap22 is ON and live template exists
+    if ((gConfig.cfg.apTierMode & 0x02U) && gState.f331_apTier.valid && (nowMs - _last331BurstMs >= 100)) {
       _last331BurstMs = nowMs;
       send331Override(gState.f331_apTier.data, gState.f331_apTier.dlc, 0x12U);
     }
@@ -115,7 +115,7 @@ private:
 
     if (mux == 0) {
       // Traffic Light & Stop Sign Control (TLSSC): ONLY while AP is actively engaged
-      if (gConfig.cfg.apTierMode >= 1 && gState.isApActive()) {
+      if ((gConfig.cfg.apTierMode & 0x01U) && gState.isApActive()) {
         bool tlsscBlocked = (gConfig.cfg.tlsscHighwayBlock && gState.isHighway) ||
                             (gConfig.cfg.tlsscNoaBlock && gState.isNoaActive());
         if (tlsscBlocked) {
@@ -127,12 +127,12 @@ private:
         touched = true;
       }
 
-      // FSD Visualization: bit 37 + bit 46; when pause-on-AP is set, unknown/active AP blocks write
+      // Extended Road Visualization: pure visualization bit 37 ONLY (NEVER set FSD behavior bit 46,
+      // which blocks ordinary AP activation on non-FSD vehicles)
       if (gConfig.cfg.fsdViz) {
         bool blockedByAp = gConfig.cfg.fsdVizPauseOnAp && (!gState.apValid || gState.isApActive());
         if (!blockedByAp) {
-          out[4] |= 0x20U;
-          out[5] |= 0x40U;
+          out[4] |= 0x20U; // bit 37 UI_fsdVisualizationEnabled
           out[7] |= 0x80U;
           touched = true;
         }
