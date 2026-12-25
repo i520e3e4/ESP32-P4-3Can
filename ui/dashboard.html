@@ -1195,26 +1195,26 @@ button:disabled { cursor: default; }
       <div class="sec-label">加速踏板响应模式</div>
       <div class="card-block">
         <div class="seg-bar" id="segPedal">
-          <button class="seg-opt" disabled onclick="setPedal(-1)">原厂</button>
-          <button class="seg-opt" disabled onclick="setPedal(0)">舒适</button>
-          <button class="seg-opt" disabled onclick="setPedal(1)">标准</button>
-          <button class="seg-opt" disabled onclick="setPedal(2)">运动</button>
+          <button class="seg-opt" onclick="setPedal(-1)">原厂</button>
+          <button class="seg-opt" onclick="setPedal(0)">舒适</button>
+          <button class="seg-opt" onclick="setPedal(1)">标准</button>
+          <button class="seg-opt" onclick="setPedal(2)">运动</button>
         </div>
-        <div class="ctrl-row" style="padding:14px 0 0;margin-top:12px;border-top:1px solid var(--border);border-bottom:none">
+        <div id="rowApChill" class="ctrl-row" style="padding:14px 0 0;margin-top:12px;border-top:1px solid var(--border);border-bottom:none">
           <div>
             <div class="c-title">辅助驾驶时自动切舒适模式</div>
             <div class="c-desc">辅助驾驶激活时请求舒适模式。退出后使用上方设置，选择“原厂”则停止请求。</div>
           </div>
-          <button id="swApChill" disabled role="switch" aria-label="辅助驾驶时自动切舒适模式" class="tswitch" onclick="toggleBool('apChill', '自动切舒适跟车')"></button>
+          <button id="swApChill" role="switch" aria-label="辅助驾驶时自动切舒适模式" class="tswitch" onclick="toggleDriveBool('apChill', '自动切舒适跟车')"></button>
         </div>
       </div>
 
       <div class="sec-label">急刹双闪</div>
       <div class="card-block">
         <div class="seg-bar" id="segBrake">
-          <button class="seg-opt" disabled onclick="setBrakeMode(0)">关闭</button>
-          <button class="seg-opt" disabled onclick="setBrakeMode(1)">重刹触发</button>
-          <button class="seg-opt" disabled onclick="setBrakeMode(2)">灵敏预警</button>
+          <button class="seg-opt" onclick="setBrakeMode(0)">关闭</button>
+          <button class="seg-opt" onclick="setBrakeMode(1)">重刹触发</button>
+          <button class="seg-opt" onclick="setBrakeMode(2)">灵敏预警</button>
         </div>
         <div class="c-desc" style="margin-top:10px">
           仅在挡位、车速及制动数据有效且满足触发条件时发出请求。
@@ -2266,12 +2266,12 @@ function render(d) {
   setDriveRow('rowVizPause', 'swVizPause', c.vizPause, active && c.fsdViz);
   setDriveRow('rowSum85', 'swSum85', c.sum85, active);
   setDriveRow('rowAssistChill', 'swAssistChill', c.apChill, active);
-  setSw('swApChill', active && c.apChill);
-  $('swApChill').disabled = !active;
-  $('btnDrive').disabled = !active;
+  setDriveRow('rowApChill', 'swApChill', c.apChill, active);
+  $('btnDrive').disabled = false;
   for (const [id,selected] of [['segPedal',c.pedal+1],['segBrake',c.brkMode]]) {
+    const bar = $(id);
+    if (bar) bar.style.opacity = active ? '1' : '0.45';
     document.querySelectorAll('#'+id+' .seg-opt').forEach((el,index)=>{
-      el.disabled=!active;
       el.classList.toggle('active',active && index===selected);
       el.setAttribute('aria-pressed',active && index===selected);
     });

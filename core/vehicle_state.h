@@ -140,8 +140,11 @@ public:
 
   bool isPark() const {
     const uint32_t now = millis();
-    return gearValid && gear == 1 && now - _gearMs <= DRIVE_MS &&
-           speedValid && speedKph == 0.0f && now - _speedMs <= DRIVE_MS;
+    // Require fresh zero speed (< 0.5 km/h) and either explicit P gear (1)
+    // or idle/SNA from 0x118 when HV contactors are open (never R=2, N=3, D=4).
+    const bool spdZero = speedValid && fabsf(speedKph) < 0.5f && (now - _speedMs <= DRIVE_MS);
+    const bool gearOk  = (now - _gearMs <= DRIVE_MS) && ((gearValid && gear == 1) || (!gearValid && gear == 0));
+    return spdZero && gearOk;
   }
 
   const char* gearLabel() const {

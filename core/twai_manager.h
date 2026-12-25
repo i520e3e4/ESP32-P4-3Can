@@ -96,6 +96,8 @@ public:
     if (role == BUS_BODY) {
       if (id == 0x339) {
         if (dlc != 8 || !gState.isPark()) return false;
+      } else if (id == 0x347 || id == 0x082) {
+        if (dlc != 8 || !c.battPreheat) return false;
       } else {
         if (!c.driveEnabled()) return false;
         if (id == 0x334) {
@@ -180,6 +182,7 @@ private:
     if (id==0x294 && gConfig.cfg.heatOverride) mask[1]=0x0e;
     else if (id==0x273 && gConfig.cfg.heatOverride) { mask[5]=0xfc; mask[6]=0x0f; }
     else if (id==0x3b3 && gConfig.cfg.battPreheat) mask[2]=0x80;
+    else if ((id==0x347 || id==0x082) && gConfig.cfg.battPreheat) { mask[0]=0xff; mask[1]=0xff; mask[2]=0xff; }
     else return false;
     for (int i=0;i<8;++i) if ((in[i]^out[i]) & ~mask[i]) return false;
     return memcmp(in,out,8)!=0;
