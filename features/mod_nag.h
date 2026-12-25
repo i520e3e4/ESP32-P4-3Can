@@ -16,7 +16,7 @@ public:
 
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
     if (id != 0x370 || dlc != 8 || role == BUS_BODY) return;
-    if (!gConfig.cfg.driveEnabled() || !gConfig.cfg.nagKiller || !_pulsing) return;
+    if (!gConfig.cfg.modelConfirmed || !gConfig.cfg.nagKiller || !_pulsing) return;
 
     // Abort immediately if AP turned off, speed/torque unknown, car stopped, or driver steers
     if (!gState.isApActive() || !gState.speedValid || gState.speedKph < 0.5f ||
@@ -51,7 +51,7 @@ public:
   }
 
   void tick(uint32_t nowMs) {
-    if (!gConfig.cfg.driveEnabled() || !gConfig.cfg.nagKiller || !gState.isApActive() ||
+    if (!gConfig.cfg.modelConfirmed || !gConfig.cfg.nagKiller || !gState.isApActive() ||
         !gState.speedValid || gState.speedKph < 0.5f || !gState.torqueValid) {
       _pulsing = false;
       return;

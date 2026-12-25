@@ -1,6 +1,7 @@
 #pragma once
 #include <Arduino.h>
 #include "../core/board_config.h"
+#include "../core/can_codec.h"
 #include "../core/config_store.h"
 #include "../core/vehicle_state.h"
 #include "../core/twai_manager.h"
@@ -9,6 +10,7 @@ class ModApUnlock {
 public:
   uint32_t tx331Count = 0;
   uint32_t tx3FDCount = 0;
+  uint32_t tx293Count = 0;
 
   void cancel() {
     _reinforce3FDPending = false;
@@ -17,14 +19,31 @@ public:
   }
 
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
-    if (role != BUS_CHASSIS || !gConfig.cfg.driveEnabled()) {
+    if (!gConfig.cfg.modelConfirmed) {
       _reinforce3FDPending = false;
       return;
     }
 
-    // 1. Optional EAP 2+2 tier override on CHASSIS (0x331 = 0x12) — ONLY when eap22 bit (0x02) is ON
+    // 0. Standard-AP Blinker Auto Lane Change Enable (0x293 UI_chassisControl) — NO 2+2 required
+    // Forces UI_autoLaneChangeEnable (bits 24..25 = d[3] bits 0..1) -> 1 while AP is actively engaged
+    if ((role == BUS_BODY || role == BUS_CHASSIS) && id == 0x293 && dlc == 8) {
+      if ((gConfig.cfg.apTierMode & 0x04U) && gState.isApActive() && ((d[3] & 0x03U) != 0x01U)) {
+        uint8_t out[8];
+        memcpy(out, d, 8);
+        out[3] = static_cast<uint8_t>((out[3] & 0xFCU) | 0x01U);
+        uint8_t cnt = static_cast<uint8_t>((((out[6] >> 4) + 1U) & 0x0FU));
+        out[6] = static_cast<uint8_t>((out[6] & 0x0FU) | (cnt << 4));
+        CanCodec::signChecksumLastByte(0x293, out, 8);
+        if (gCan.sendFrame(role, 0x293, out, 8)) tx293Count++;
+      }
+      if (role == BUS_BODY) return;
+    }
+
+    if (role != BUS_CHASSIS) return;
+
+    // 1. EAP 2+2 tier override on CHASSIS (0x331 = 0x12) — ONLY when assist (2+2) is ON
     if (id == 0x331 && dlc >= 6 && dlc <= 8) {
-      if ((gConfig.cfg.apTierMode & 0x02U) && d[0] != 0x12U) {
+      if (gConfig.cfg.driveEnabled() && d[0] != 0x12U) {
         send331Override(d, dlc, 0x12U);
         _last331BurstMs = nowMs;
       }
@@ -34,7 +53,7 @@ public:
     // 2. UI_autopilotControl (0x3FD) mux 0 & mux 1 follow-override
     if (id == 0x3FD && dlc == 8) {
       uint8_t mux = d[0] & 0x07U;
-      if (mux == 2 && gConfig.cfg.summon85m && gState.f3FD_apMux1.valid) {
+      if (mux == 2 && gConfig.cfg.driveEnabled() && gConfig.cfg.summon85m && gState.f3FD_apMux1.valid) {
         _reinforceMux        = 1;
         _reinforce3FDAtMs    = nowMs + 150;
         _reinforce3FDPending = true;
@@ -56,7 +75,7 @@ public:
   }
 
   void tick(uint32_t nowMs) {
-    if (!gConfig.cfg.driveEnabled()) {
+    if (!gConfig.cfg.modelConfirmed) {
       _reinforce3FDPending = false;
       _chassisWasFresh     = false;
       return;
@@ -69,7 +88,7 @@ public:
       return;
     }
 
-    // Delayed reinforcement: ALWAYS re-evaluate live flags & fresh template (never send stale copy)
+    // Delayed reinforcement: ALWAYS re-evaluate live flags & fresh template
     if (_reinforce3FDPending && nowMs >= _reinforce3FDAtMs) {
       _reinforce3FDPending = false;
       const CachedCanFrame& tpl = (_reinforceMux == 0) ? gState.f3FD_apMux0 : gState.f3FD_apMux1;
@@ -84,8 +103,8 @@ public:
       }
     }
 
-    // 100 ms periodic EAP 0x331 override on CHASSIS — ONLY when eap22 is ON and live template exists
-    if ((gConfig.cfg.apTierMode & 0x02U) && gState.f331_apTier.valid && (nowMs - _last331BurstMs >= 100)) {
+    // 100 ms periodic EAP 0x331 override on CHASSIS — ONLY when assist (2+2) is ON and live template exists
+    if (gConfig.cfg.driveEnabled() && gState.f331_apTier.valid && (nowMs - _last331BurstMs >= 100)) {
       _last331BurstMs = nowMs;
       send331Override(gState.f331_apTier.data, gState.f331_apTier.dlc, 0x12U);
     }
@@ -109,15 +128,15 @@ private:
   }
 
   static bool apply3FDOverrides(uint8_t out[8]) {
-    if (!gConfig.cfg.driveEnabled()) return false;
+    if (!gConfig.cfg.modelConfirmed) return false;
     uint8_t mux = out[0] & 0x07U;
     bool touched = false;
 
     if (mux == 0) {
-      // Traffic Light & Stop Sign Control (TLSSC): ONLY while AP is actively engaged
+      // Traffic Light & Stop Sign Control (TLSSC) — NO 2+2 required; ONLY while AP is active,
+      // with built-in always-on Highway & NOA auto-release safety guards
       if ((gConfig.cfg.apTierMode & 0x01U) && gState.isApActive()) {
-        bool tlsscBlocked = (gConfig.cfg.tlsscHighwayBlock && gState.isHighway) ||
-                            (gConfig.cfg.tlsscNoaBlock && gState.isNoaActive());
+        bool tlsscBlocked = gState.isHighway || gState.isNoaActive();
         if (tlsscBlocked) {
           out[4] &= static_cast<uint8_t>(~0xC0U);
         } else {
@@ -127,9 +146,8 @@ private:
         touched = true;
       }
 
-      // Extended Road Visualization: pure visualization bit 37 ONLY (NEVER set FSD behavior bit 46,
-      // which blocks ordinary AP activation on non-FSD vehicles)
-      if (gConfig.cfg.fsdViz) {
+      // Extended Road Visualization (requires 2+2 assist): pure visualization bit 37 ONLY
+      if (gConfig.cfg.driveEnabled() && gConfig.cfg.fsdViz) {
         bool blockedByAp = gConfig.cfg.fsdVizPauseOnAp && (!gState.apValid || gState.isApActive());
         if (!blockedByAp) {
           out[4] |= 0x20U; // bit 37 UI_fsdVisualizationEnabled
@@ -138,15 +156,15 @@ private:
         }
       }
     } else if (mux == 1) {
-      // Cabin Camera DMS Suppression: ONLY while AP is actively engaged
+      // Cabin Camera DMS Suppression — NO 2+2 required; ONLY while AP is actively engaged
       if (gConfig.cfg.dmsSuppress && gState.isApActive()) {
         out[5] &= static_cast<uint8_t>(~0x08U); // bit 43 = 0
         out[7] |= 0x80U;
         touched = true;
       }
 
-      // Pure 0x3FD ECE R79 Summon bits (NO 0x238/0x7FF country override; preserve bit 18)
-      if (gConfig.cfg.summon85m) {
+      // Pure 0x3FD ECE R79 Summon bits (requires 2+2 assist; NO 0x238/0x7FF country rewrite)
+      if (gConfig.cfg.driveEnabled() && gConfig.cfg.summon85m) {
         out[2] &= static_cast<uint8_t>(~0x08U); // bit 19 = 0
         out[5] |= 0x80U;                        // bit 47 = 1
         out[6] &= static_cast<uint8_t>(~0x80U); // bit 55 = 0

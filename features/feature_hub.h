@@ -27,24 +27,20 @@ public:
     if (role == BUS_BODY) {
       cabinHeat.onRxFrame(role, id, data, dlc, nowMs);
       battPreheat.onRxFrame(role, id, data, dlc, nowMs);
+      driveAux.onRxFrame(role, id, data, dlc, nowMs);
     }
-    if (gConfig.cfg.driveEnabled()) {
-      apUnlock.onRxFrame(role, id, data, dlc, nowMs);
-      nag.onRxFrame(role, id, data, dlc, nowMs);
-      laneAp.onRxFrame(role, id, data, dlc, nowMs);
-      if (role == BUS_BODY) driveAux.onRxFrame(role, id, data, dlc, nowMs);
-    }
+    apUnlock.onRxFrame(role, id, data, dlc, nowMs);
+    nag.onRxFrame(role, id, data, dlc, nowMs);
+    laneAp.onRxFrame(role, id, data, dlc, nowMs);
   }
 
   void tick(uint32_t nowMs) {
     if (maintenance || !gConfig.ready || !gConfig.cfg.modelConfirmed) return;
     battPreheat.tick(nowMs);
-    if (gConfig.cfg.driveEnabled()) {
-      apUnlock.tick(nowMs);
-      nag.tick(nowMs);
-      laneAp.tick(nowMs);
-      driveAux.tick(nowMs);
-    }
+    apUnlock.tick(nowMs);
+    nag.tick(nowMs);
+    laneAp.tick(nowMs);
+    driveAux.tick(nowMs);
   }
 };
 

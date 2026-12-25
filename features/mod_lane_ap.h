@@ -21,7 +21,7 @@ public:
   }
 
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
-    if (role != BUS_BODY || !gConfig.cfg.driveEnabled()) return;
+    if (role != BUS_BODY || !gConfig.cfg.modelConfirmed) return;
 
     // Follow-override left stalk (0x249) during NOA auto-blinker injection
     if (id == 0x249 && dlc == 4 && _blinkerDir != 0 && nowMs <= _blinkerEndMs) {
@@ -58,7 +58,7 @@ public:
   }
 
   void tick(uint32_t nowMs) {
-    if (!gConfig.cfg.driveEnabled()) {
+    if (!gConfig.cfg.modelConfirmed) {
       cancel();
       return;
     }
@@ -120,7 +120,7 @@ private:
       return;
     }
 
-    if (!gConfig.cfg.autoBlinker || !gState.laneProposal() || !gState.speedValid || gState.speedKph < 30.0f) return;
+    if (!gConfig.cfg.driveEnabled() || !gConfig.cfg.autoBlinker || !gState.laneProposal() || !gState.speedValid || gState.speedKph < 30.0f) return;
     if (gState.turnSignal != 0 || (nowMs - _lastAutoBlinkerMs) < 4500) return;
 
     // Fresh NOA lane change proposal waiting for turn signal confirmation

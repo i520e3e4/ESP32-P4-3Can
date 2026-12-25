@@ -113,7 +113,7 @@ private:
       gState.expire(nowMs);
       _view=gState;
       c=gConfig.cfg;
-      strobe=c.driveEnabled() && gFeatures.driveAux.isStrobeActive();
+      strobe=c.modelConfirmed && gFeatures.driveAux.isStrobeActive();
       pedal=gFeatures.driveAux.effectivePedalTarget();
       serviceReady=_view.isPark() && gCan.bodyReady();
       reason=gFeatures.battPreheat.reason;
@@ -247,9 +247,9 @@ private:
     j += "\"skin\":" + String(c.carSkin) + ",";
     j += "\"assist\":" + String(c.assist ? 1 : 0) + ",";
     j += "\"nag\":" + String(c.nagKiller ? 1 : 0) + ",";
+    j += "\"autoLc\":" + String((c.apTierMode & 4U) ? 1 : 0) + ",";
     j += "\"blinker\":" + String(c.autoBlinker ? 1 : 0) + ",";
     j += "\"contAp\":" + String(c.continuousAp ? 1 : 0) + ",";
-    j += "\"eap22\":" + String((c.apTierMode & 2U) ? 1 : 0) + ",";
     j += "\"tlssc\":" + String((c.apTierMode & 1U) ? 1 : 0) + ",";
     j += "\"tlHwy\":" + String(c.tlsscHighwayBlock ? 1 : 0) + ",";
     j += "\"tlNoa\":" + String(c.tlsscNoaBlock ? 1 : 0) + ",";
@@ -342,8 +342,8 @@ private:
       RuntimeLock lock;
       // A timeout or bus fault may have ended a session during the NVS write.
       auto& live=gConfig.cfg;
-      if (key=="assist" || key=="brkMode" || key=="nag" || key=="blinker" ||
-          key=="contAp" || key=="lane") gFeatures.cancelDriving();
+      if (key=="assist" || key=="brkMode" || key=="nag" || key=="autoLc" ||
+          key=="blinker" || key=="contAp") gFeatures.cancelDriving();
       live.assist=next.assist;
       live.nagKiller=next.nagKiller;
       live.autoBlinker=next.autoBlinker;

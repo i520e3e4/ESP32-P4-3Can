@@ -14,7 +14,7 @@ public:
 
   // Compute effective target pedal map (-1 = Stock, 0 = Chill, 1 = Standard/Sport, 2 = Performance)
   int8_t effectivePedalTarget() const {
-    if (!gConfig.cfg.driveEnabled() || maintenance) return -1;
+    if (!gConfig.cfg.modelConfirmed || maintenance) return -1;
     if (gConfig.cfg.apAutoChill && gState.isApActive()) {
       return 0; // Auto-Chill while AP active
     }
@@ -22,7 +22,7 @@ public:
   }
 
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
-    if (!gConfig.cfg.driveEnabled() || maintenance || role!=BUS_BODY) return;
+    if (!gConfig.cfg.modelConfirmed || maintenance || role!=BUS_BODY) return;
     // 1. UI_powertrainControl (0x334, 8B) - Pedal Map & AP Auto-Chill
     if (id == 0x334 && dlc == 8 && gState.pedalValid) {
       int8_t target = effectivePedalTarget();
@@ -61,7 +61,7 @@ public:
   }
 
   void tick(uint32_t nowMs) {
-    if (!gConfig.cfg.driveEnabled() || !gConfig.cfg.brakeStrobeMode || maintenance ||
+    if (!gConfig.cfg.modelConfirmed || !gConfig.cfg.brakeStrobeMode || maintenance ||
         !gState.gearValid || gState.gear!=4 || !gState.speedValid || !gState.brakeValid) {
       _strobeActive=false;
       return;

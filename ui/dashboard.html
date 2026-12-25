@@ -774,26 +774,19 @@ button:disabled { cursor: default; }
 
   <!-- 4 Quick Action Buttons -->
   <div class="quick-dock">
-    <button id="qAssist" class="q-btn" disabled aria-pressed="false" onclick="toggleAssist()">
-      <span class="q-icon">
-        <svg viewBox="0 0 24 24"><path d="M3 20 7 4m14 16L17 4M12 18v-4m0-5V5"/><path d="m9 11 3-3 3 3"/></svg>
-      </span>
-      <span class="q-lbl">辅助增强</span>
-      <span class="q-hint" id="qAssistHint">总开关</span>
-    </button>
-    <button id="qNag" class="q-btn" aria-pressed="false" onclick="toggleDriveBool('nag', '免接管')">
+    <button id="qNag" class="q-btn" aria-pressed="false" onclick="toggleBool('nag', '免接管')">
       <span class="q-icon">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M4.2 10.5h5.5M14.3 10.5h5.5M12 14.5v6.2"/></svg>
       </span>
       <span class="q-lbl">免接管</span>
-      <span id="qNagHint" class="q-hint">需开辅助增强</span>
+      <span id="qNagHint" class="q-hint">已关闭</span>
     </button>
-    <button id="qLane" class="q-btn" aria-pressed="false" onclick="toggleQuickLane()">
+    <button id="qLane" class="q-btn" aria-pressed="false" onclick="toggleBool('autoLc', '打灯自动变道')">
       <span class="q-icon">
         <svg viewBox="0 0 24 24"><path d="M6 20L8 4M18 20L16 4"/><path d="M10 17c0-4 4-4 4-8"/><path d="M11.5 7.5L14 6l1.5 2.5"/></svg>
       </span>
       <span class="q-lbl">自动变道</span>
-      <span id="qLaneHint" class="q-hint">需开辅助增强</span>
+      <span id="qLaneHint" class="q-hint">已关闭</span>
     </button>
     <button id="qBatt" class="q-btn" disabled aria-pressed="false" onclick="toggleBattQuick()">
       <span class="q-icon">
@@ -801,6 +794,13 @@ button:disabled { cursor: default; }
       </span>
       <span class="q-lbl">电池预热</span>
       <span id="qBattHint" class="q-hint">等待数据</span>
+    </button>
+    <button id="qAssist" class="q-btn" disabled aria-pressed="false" onclick="toggleAssist()">
+      <span class="q-icon">
+        <svg viewBox="0 0 24 24"><path d="M3 20 7 4m14 16L17 4M12 18v-4m0-5V5"/><path d="m9 11 3-3 3 3"/></svg>
+      </span>
+      <span class="q-lbl">辅助增强</span>
+      <span class="q-hint" id="qAssistHint">2+2 · 关</span>
     </button>
   </div>
 
@@ -941,31 +941,61 @@ button:disabled { cursor: default; }
     </div>
 
     <div class="sub-content">
+      <div class="sec-label">日常行车辅助（无需开启 2+2 · 零重启）</div>
       <div class="list-card">
-        <div class="ctrl-row">
-          <div>
-            <div class="c-title">开启辅助增强 (总开关)</div>
-            <div class="c-desc">打开后解锁下方驾驶辅助功能（本身不改写 0x331，基础 AP 使用免接管/变道恢复不会引起重启）；关闭时停止全部驾驶报文并保留子项记忆。</div>
-          </div>
-          <button id="swAssist" class="tswitch" role="switch" aria-label="开启辅助增强" aria-checked="false" disabled onclick="toggleAssist()"></button>
-        </div>
-      </div>
-
-      <div class="sec-label" id="driveHeading">请先开启「开启辅助增强」</div>
-      <div class="list-card">
-        <div id="rowEap22" class="ctrl-row">
-          <div>
-            <div class="c-title">解锁 EAP 增强辅助 (2+2)</div>
-            <div class="c-desc">改写 0x331 解锁高速导航变道 (NOA)、召唤与自动泊车；仅用免接管或变道自动恢复时无需开启，避免冷启动重启</div>
-          </div>
-          <button id="swEap22" class="tswitch" role="switch" aria-label="解锁 EAP 2+2" onclick="toggleDriveBool('eap22', 'EAP 增强辅助 (2+2)')"></button>
-        </div>
         <div id="rowNag" class="ctrl-row">
           <div>
             <div class="c-title">免接管 (柔和扭矩脉冲)</div>
             <div class="c-desc">仅在辅助转向激活且车速有效 &gt; 0 时维持柔和握盘反馈，手扶施力立即退让</div>
           </div>
-          <button id="swNag" class="tswitch" role="switch" aria-label="免接管" onclick="toggleDriveBool('nag', '免接管')"></button>
+          <button id="swNag" class="tswitch" role="switch" aria-label="免接管" onclick="toggleBool('nag', '免接管')"></button>
+        </div>
+        <div id="rowAutoLc" class="ctrl-row">
+          <div>
+            <div class="c-title">打灯自动变道 (基础 AP)</div>
+            <div class="c-desc">通过 0x293 允许基础 AP 状态下拨动转向灯，系统确认安全后自动完成变道（无需开启 2+2）</div>
+          </div>
+          <button id="swAutoLc" class="tswitch" role="switch" aria-label="打灯自动变道" onclick="toggleBool('autoLc', '打灯自动变道')"></button>
+        </div>
+        <div id="rowContAp" class="ctrl-row">
+          <div>
+            <div class="c-title">人工变道后自动恢复辅助转向</div>
+            <div class="c-desc">人工打灯变道退出后，待方向盘回正稳定自动恢复辅助转向</div>
+          </div>
+          <button id="swContAp" class="tswitch" role="switch" aria-label="变道自动恢复" onclick="toggleBool('contAp', '变道自动恢复')"></button>
+        </div>
+        <div id="rowDms" class="ctrl-row">
+          <div>
+            <div class="c-title">屏蔽车内摄像头注意力监控</div>
+            <div class="c-desc">仅在辅助转向激活时抑制车内 DMS 摄像头视线跟踪告警</div>
+          </div>
+          <button id="swDms" class="tswitch" role="switch" aria-label="屏蔽车内摄像头监控" onclick="toggleBool('dmsOff', '屏蔽车内摄像头监控')"></button>
+        </div>
+        <div id="rowTlssc" class="ctrl-row">
+          <div>
+            <div class="c-title">红绿灯与停车标志识别 (TLSSC)</div>
+            <div class="c-desc">仅在普通 AP 激活时生效，进入高速公路或 NOA 时自动内置解除以防误刹（不改写 0x331，零重启）</div>
+          </div>
+          <button id="swTlssc" class="tswitch" role="switch" aria-label="红绿灯识别" onclick="toggleBool('tlssc', '红绿灯识别')"></button>
+        </div>
+        <div id="rowAssistChill" class="ctrl-row">
+          <div>
+            <div class="c-title">辅助驾驶时自动切舒适模式</div>
+            <div class="c-desc">与动力设置中的同一开关同步，无需开启 2+2。</div>
+          </div>
+          <button id="swAssistChill" class="tswitch" role="switch" aria-label="自动切舒适模式" aria-checked="false" onclick="toggleBool('apChill','自动切舒适模式')"></button>
+        </div>
+        <button id="btnDrive" class="t-btn" style="width:100%" onclick="openView('drive')">踏板模式与急刹双闪</button>
+      </div>
+
+      <div class="sec-label" id="driveHeading" style="color:#f59e0b">辅助增强功能（需开启 2+2 · 有重启与封号风险）</div>
+      <div class="list-card">
+        <div class="ctrl-row">
+          <div>
+            <div class="c-title">开启辅助增强 (解锁 EAP 2+2)</div>
+            <div class="c-desc" style="color:#f59e0b">改写 0x331 解锁高速导航变道 (NOA)、召唤与自动泊车，可能触发冷启动重启及账号风控/封号风险。</div>
+          </div>
+          <button id="swAssist" class="tswitch" role="switch" aria-label="开启辅助增强" aria-checked="false" disabled onclick="toggleAssist()"></button>
         </div>
         <div id="rowBlinker" class="ctrl-row">
           <div>
@@ -973,45 +1003,6 @@ button:disabled { cursor: default; }
             <div class="c-desc">NOA 规划变道并等待转向灯确认时，自动补发转向灯完成超车</div>
           </div>
           <button id="swBlinker" class="tswitch" role="switch" aria-label="自动超车转向灯" onclick="toggleDriveBool('blinker', '自动超车转向灯')"></button>
-        </div>
-        <div id="rowContAp" class="ctrl-row">
-          <div>
-            <div class="c-title">人工变道后自动恢复辅助转向</div>
-            <div class="c-desc">人工打灯变道退出后，待方向盘回正稳定自动恢复辅助转向</div>
-          </div>
-          <button id="swContAp" class="tswitch" role="switch" aria-label="变道自动恢复" onclick="toggleDriveBool('contAp', '变道自动恢复')"></button>
-        </div>
-      </div>
-
-      <div class="sec-label">红绿灯与座舱渲染</div>
-      <div class="list-card">
-        <div id="rowTlssc" class="ctrl-row">
-          <div>
-            <div class="c-title">红绿灯与停车标志识别 (TLSSC)</div>
-            <div class="c-desc">仅在辅助转向激活期间启用红绿灯与停车线控制位</div>
-          </div>
-          <button id="swTlssc" class="tswitch" role="switch" aria-label="红绿灯识别" onclick="toggleDriveBool('tlssc', '红绿灯识别')"></button>
-        </div>
-        <div id="rowTlHwy" class="ctrl-row">
-          <div>
-            <div class="c-title">高速公路自动解除红绿灯识别</div>
-            <div class="c-desc">封闭高速路自动暂停 TLSSC 覆盖，避免误识别干扰</div>
-          </div>
-          <button id="swTlHwy" class="tswitch" role="switch" aria-label="高速公路自动解除" onclick="toggleTlsscGuard('tlHwy', '高速公路自动解除')"></button>
-        </div>
-        <div id="rowTlNoa" class="ctrl-row">
-          <div>
-            <div class="c-title">NOA 导航辅助期间自动解除</div>
-            <div class="c-desc">仅在普通车道保持期间启用，进入 NOA 自动释放覆盖</div>
-          </div>
-          <button id="swTlNoa" class="tswitch" role="switch" aria-label="NOA 期间自动解除" onclick="toggleTlsscGuard('tlNoa', 'NOA 期间自动解除')"></button>
-        </div>
-        <div id="rowDms" class="ctrl-row">
-          <div>
-            <div class="c-title">屏蔽车内摄像头注意力监控</div>
-            <div class="c-desc">仅在辅助转向激活时抑制车内 DMS 摄像头视线跟踪告警</div>
-          </div>
-          <button id="swDms" class="tswitch" role="switch" aria-label="屏蔽车内摄像头监控" onclick="toggleDriveBool('dmsOff', '屏蔽车内摄像头监控')"></button>
         </div>
         <div id="rowFsdViz" class="ctrl-row">
           <div>
@@ -1027,18 +1018,6 @@ button:disabled { cursor: default; }
           </div>
           <button id="swVizPause" class="tswitch" role="switch" aria-label="激活期间自动避让" onclick="toggleVizPause()"></button>
         </div>
-      </div>
-
-      <div class="sec-label">联动动力设置</div>
-      <div class="list-card">
-        <div id="rowAssistChill" class="ctrl-row">
-          <div>
-            <div class="c-title">辅助驾驶时自动切舒适模式</div>
-            <div class="c-desc">与动力设置中的同一开关同步。</div>
-          </div>
-          <button id="swAssistChill" class="tswitch" role="switch" aria-label="自动切舒适模式" aria-checked="false" onclick="toggleDriveBool('apChill','自动切舒适模式')"></button>
-        </div>
-        <button id="btnDrive" class="t-btn" style="width:100%" disabled onclick="openView('drive')">踏板模式与急刹双闪</button>
       </div>
 
       <div class="sec-label">原车状态 · 只读</div>
@@ -1212,7 +1191,7 @@ button:disabled { cursor: default; }
             <div class="c-title">辅助驾驶时自动切舒适模式</div>
             <div class="c-desc">辅助驾驶激活时请求舒适模式。退出后使用上方设置，选择“原厂”则停止请求。</div>
           </div>
-          <button id="swApChill" role="switch" aria-label="辅助驾驶时自动切舒适模式" class="tswitch" onclick="toggleDriveBool('apChill', '自动切舒适跟车')"></button>
+          <button id="swApChill" role="switch" aria-label="辅助驾驶时自动切舒适模式" class="tswitch" onclick="toggleBool('apChill', '自动切舒适跟车')"></button>
         </div>
       </div>
 
@@ -1733,14 +1712,14 @@ let pinFormDirty  = false;
 let pendingWfHide = 0;
 
 const $ = id => document.getElementById(id);
-const driveKeys = ['apChill','pedal','brkMode','nag','blinker','contAp','lane','eap22','tlssc','tlHwy','tlNoa','dmsOff','fsdViz','vizPause','sum85','fbRst'];
+const driveKeys = ['blinker','fsdViz','vizPause','sum85'];
 let writing = false;
 let reading = false;
 let generation = 0;
 let rebootPending = false;
 let editingTarget = false;
 const MOCK_STATE = {
-  ver: "1.1.2", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
+  ver: "1.1.6", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
   serviceReady: 1, basicAp: 0, apRaw: 2, strobe: 0, effPedal: -1,
   bValid: 1, bMeasured: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   bRequestValid: 1, bRequested: 0, bHeatValid: 1, bReason: "仅演示，不向车辆发送请求",
@@ -1760,7 +1739,7 @@ const MOCK_STATE = {
     {name:"PARTY", port:3, txPin:26, rxPin:27, rx:9650, tx:0, blk:0, fresh:1, age:25, off:0, ok:1}
   ],
   cfg: {
-    profile: 0, mdlOk: 1, skin: 1, assist: 0, eap22: 0, nag: 0, blinker: 0, contAp: 0, tlssc: 0, tlHwy: 1, tlNoa: 1,
+    profile: 0, mdlOk: 1, skin: 1, assist: 0, eap22: 0, nag: 0, autoLc: 0, blinker: 0, contAp: 0, tlssc: 0, tlHwy: 1, tlNoa: 1,
     dmsOff: 0, fsdViz: 0, vizPause: 1, fbRst: 1, apChill: 0, pedal: -1, brkMode: 0, sum85: 0, noa: 0,
     wHeat: -1, sHeat: [-1,-1,-1,-1,-1], htOn: 0, bPre: 0, bTgt: 35,
     txPins: [20,22,26], rxPins: [21,23,27],
@@ -1939,27 +1918,38 @@ async function apiSet(params, toastMsg) {
 
 function toggleAssist() {
   if (!S) return;
-  const next = S.cfg.assist ? 0 : 1;
-  return apiSet({assist:next}, next ? '辅助增强已开启' : '辅助增强已关闭，子项选择已保留');
+  if (S.cfg.assist) {
+    return apiSet({assist:0}, '辅助增强 (2+2) 已关闭，日常功能继续可用');
+  }
+  openModal(
+    '开启辅助增强 (2+2) 风险警示',
+    '开启后会通过 0x331 覆写解锁 EAP 增强辅助（高速导航变道、召唤、自动泊车）及下方进阶选项。\n\n风险提示：\n1. 冷启动供电晚于原车网关时，车机可能触发一次配置同步重启；\n2. 存在被车企后台风控或封禁相关功能的风险。\n\n仅使用免接管、人工变道自动恢复、踏板/急刹双闪时无需开启此项。',
+    '我已知晓风险，确认开启',
+    true,
+    () => apiSet({assist:1}, '辅助增强 (2+2) 已开启')
+  );
 }
 
 function toggleDriveBool(key, label) {
   if (!S) return;
-  if (!S.cfg.assist) { showToast('请先开启「辅助增强」总开关'); return; }
+  if (!S.cfg.assist) { showToast('请先开启「辅助增强 (2+2)」'); return; }
   const next = S.cfg[key] ? 0 : 1;
   return apiSet({[key]:next}, label + (next ? '已开启' : '已关闭'));
 }
 
 function toggleQuickLane() {
   if (!S) return;
-  if (!S.cfg.assist) { showToast('请先开启「辅助增强」总开关'); return; }
-  const next = (S.cfg.blinker || S.cfg.contAp) ? 0 : 1;
-  return apiSet({lane:next}, next ? '自动变道（超车打灯+变道恢复）已开启' : '自动变道已关闭');
+  // Independent of 2+2: toggles manual lane-change auto-resume (and auto-blinker if 2+2 is ON)
+  if (S.cfg.assist) {
+    const next = (S.cfg.blinker || S.cfg.contAp) ? 0 : 1;
+    return apiSet({lane:next}, next ? '自动变道（超车打灯+变道恢复）已开启' : '自动变道已关闭');
+  }
+  const next = S.cfg.contAp ? 0 : 1;
+  return apiSet({contAp:next}, next ? '变道自动恢复已开启（无需 2+2）' : '变道自动恢复已关闭');
 }
 
 function toggleTlsscGuard(key, label) {
   if (!S) return;
-  if (!S.cfg.assist) { showToast('请先开启「辅助增强」总开关'); return; }
   if (!S.cfg.tlssc) { showToast('请先开启「红绿灯与停车标志识别」'); return; }
   const next = S.cfg[key] ? 0 : 1;
   return apiSet({[key]:next}, label + (next ? '已开启' : '已关闭'));
@@ -2224,65 +2214,67 @@ function render(d) {
 
   // Both views reflect the same effective master state, including after reconnect.
   const active = !!(c.mdlOk && c.assist);
-  const laneOn = active && !!(c.blinker || c.contAp);
   const quick = (id, enabled, selected, hint, color='on-blue') => {
     $(id).disabled = !enabled;
     $(id).classList.toggle(color, !!selected);
     $(id).setAttribute('aria-pressed', !!selected);
     $(id+'Hint').textContent = hint;
   };
-  quick('qAssist', c.mdlOk, active, active ? '总开关 · 开' : '总开关 · 关');
-  quick('qNag', c.mdlOk, active && c.nag, !active ? '需开辅助增强' : (c.nag ? '已开启' : '已关闭'));
-  $('qNag').style.opacity = active ? '1' : '0.5';
-  quick('qLane', c.mdlOk, laneOn, !active ? '需开辅助增强' : (laneOn ? '已开启' : '已关闭'));
-  $('qLane').style.opacity = active ? '1' : '0.5';
+  quick('qNag', c.mdlOk, c.nag, c.nag ? '已开启' : '已关闭');
+  $('qNag').style.opacity = '1';
+  quick('qLane', c.mdlOk, c.autoLc, c.autoLc ? '已开启' : '已关闭');
+  $('qLane').style.opacity = '1';
   quick('qBatt', c.mdlOk, c.bPre, c.bPre ? '已请求' : (d.bValid ? avgTemp : '温度未知'), 'on-heat');
+  quick('qAssist', c.mdlOk, active, active ? '2+2 · 开' : '2+2 · 关', 'on-heat');
   setSw('swAssist', active);
   $('swAssist').disabled = $('swHtOn').disabled = $('drvTgtRange').disabled = !c.mdlOk;
   const options = [];
-  if (c.eap22) options.push('EAP 2+2');
   if (c.nag) options.push('免接管');
-  if (c.blinker) options.push('自动超车');
+  if (c.autoLc) options.push('打灯自动变道');
   if (c.contAp) options.push('变道恢复');
-  if (c.tlssc) options.push('红绿灯');
   if (c.dmsOff) options.push('屏蔽DMS');
-  if (c.fsdViz) options.push('扩展渲染');
-  if (c.sum85) options.push('R79召唤');
-  if (c.pedal>=0) options.push(['舒适','标准','运动'][c.pedal]+'踏板');
-  if (c.apChill) options.push('自动舒适');
-  if (c.brkMode) options.push('急刹双闪');
-  const summary = options.join(' · ');
-  $('subAp').textContent = active ? (summary || 'EAP 辅助增强已开启 · 未选子项') : '辅助增强已关闭（点击开启）';
-  $('driveHeading').textContent = active ? '巡航与自动变道' : '请先开启「开启辅助增强」';
-  $('driveLock').textContent = active ? '行车设置已启用' :
-    '辅助增强已关闭' + (summary ? '，已暂停 ' + summary : '') + '。电池预热可单独使用。';
+  if (c.tlssc) options.push('红绿灯');
+  if (active) {
+    options.push('辅助增强 2+2');
+    if (c.blinker) options.push('自动超车');
+    if (c.fsdViz) options.push('扩展渲染');
+    if (c.sum85) options.push('R79召唤');
+  }
+  const drvOpts = [];
+  if (c.pedal>=0) drvOpts.push(['舒适','标准','运动'][c.pedal]+'踏板');
+  if (c.apChill) drvOpts.push('自动舒适');
+  if (c.brkMode) drvOpts.push('急刹双闪');
+  const summary = drvOpts.join(' · ');
+  $('subAp').textContent = options.length ? options.join(' · ') : '免接管与打灯自动变道可直接开启，无需 2+2';
+  $('driveHeading').textContent = active ? '辅助增强功能（2+2 已开启）' : '辅助增强功能（需开启 2+2 · 有重启与封号风险）';
+  $('driveLock').textContent = '踏板模式、急刹双闪与电池预热均可直接使用，无需开启 2+2。';
 
-  // Gate all driving-assist sub-controls behind master switch
+  // Daily features: always unlocked once modelConfirmed
   const setDriveRow = (rowId, swId, on, unlocked) => {
     setSw(swId, unlocked && on);
     const r = $(rowId);
     if (r) r.classList.toggle('is-locked', !unlocked);
   };
-  setDriveRow('rowEap22', 'swEap22', c.eap22, active);
-  setDriveRow('rowNag', 'swNag', c.nag, active);
+  setDriveRow('rowNag', 'swNag', c.nag, c.mdlOk);
+  setDriveRow('rowAutoLc', 'swAutoLc', c.autoLc, c.mdlOk);
+  setDriveRow('rowContAp', 'swContAp', c.contAp, c.mdlOk);
+  setDriveRow('rowDms', 'swDms', c.dmsOff, c.mdlOk);
+  setDriveRow('rowTlssc', 'swTlssc', c.tlssc, c.mdlOk);
+  setDriveRow('rowAssistChill', 'swAssistChill', c.apChill, c.mdlOk);
+  setDriveRow('rowApChill', 'swApChill', c.apChill, c.mdlOk);
+
+  // 2+2 EAP-dependent features: locked until assist is ON
   setDriveRow('rowBlinker', 'swBlinker', c.blinker, active);
-  setDriveRow('rowContAp', 'swContAp', c.contAp, active);
-  setDriveRow('rowTlssc', 'swTlssc', c.tlssc, active);
-  setDriveRow('rowTlHwy', 'swTlHwy', c.tlHwy, active && c.tlssc);
-  setDriveRow('rowTlNoa', 'swTlNoa', c.tlNoa, active && c.tlssc);
-  setDriveRow('rowDms', 'swDms', c.dmsOff, active);
   setDriveRow('rowFsdViz', 'swFsdViz', c.fsdViz, active);
   setDriveRow('rowVizPause', 'swVizPause', c.vizPause, active && c.fsdViz);
   setDriveRow('rowSum85', 'swSum85', c.sum85, active);
-  setDriveRow('rowAssistChill', 'swAssistChill', c.apChill, active);
-  setDriveRow('rowApChill', 'swApChill', c.apChill, active);
   $('btnDrive').disabled = false;
   for (const [id,selected] of [['segPedal',c.pedal+1],['segBrake',c.brkMode]]) {
     const bar = $(id);
-    if (bar) bar.style.opacity = active ? '1' : '0.45';
+    if (bar) bar.style.opacity = '1';
     document.querySelectorAll('#'+id+' .seg-opt').forEach((el,index)=>{
-      el.classList.toggle('active',active && index===selected);
-      el.setAttribute('aria-pressed',active && index===selected);
+      el.classList.toggle('active', index===selected);
+      el.setAttribute('aria-pressed', index===selected);
     });
   }
   $('subSvcMode').textContent=d.serviceReady ? 'P 挡静止 · 点击确认请求' : '未就绪 · 需要有效驻车状态';

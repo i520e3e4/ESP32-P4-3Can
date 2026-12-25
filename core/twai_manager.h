@@ -98,32 +98,32 @@ public:
         if (dlc != 8 || !gState.isPark()) return false;
       } else if (id == 0x347 || id == 0x082) {
         if (dlc != 8 || !c.battPreheat) return false;
-      } else {
-        if (!c.driveEnabled()) return false;
-        if (id == 0x334) {
-          if (dlc != 8 || !_current || _current->identifier != id || !gState.pedalValid ||
-              (!c.apAutoChill && c.pedalMode < 0)) return false;
-        } else if (id == 0x3E9) {
-          if (dlc != 8 || !_current || _current->identifier != id || !c.brakeStrobeMode ||
-              !gState.gearValid || gState.gear != 4 || !gState.speedValid || !gState.brakeValid) return false;
-        } else if (id == 0x249) {
-          if (dlc != 4) return false;
-        } else if (id == 0x229) {
-          if (dlc != 3) return false;
-        } else if (id == 0x3C2) {
-          if (dlc != 8) return false;
-        } else return false;
-      }
+      } else if (id == 0x334) {
+        if (dlc != 8 || !_current || _current->identifier != id || !gState.pedalValid ||
+            (!c.apAutoChill && c.pedalMode < 0)) return false;
+      } else if (id == 0x3E9) {
+        if (dlc != 8 || !_current || _current->identifier != id || !c.brakeStrobeMode ||
+            !gState.gearValid || gState.gear != 4 || !gState.speedValid || !gState.brakeValid) return false;
+      } else if (id == 0x293) {
+        if (dlc != 8 || !(c.apTierMode & 4U) || !gState.isApActive()) return false;
+      } else if (id == 0x249) {
+        if (dlc != 4 || !c.driveEnabled() || !c.autoBlinker) return false;
+      } else if (id == 0x229) {
+        if (dlc != 3 || !c.continuousAp) return false;
+      } else if (id == 0x3C2) {
+        if (dlc != 8 || (!c.continuousAp && !(c.driveEnabled() && c.autoBlinker))) return false;
+      } else return false;
       return sendRoleFrame(BUS_BODY, id, data, dlc);
     }
-    if (!c.driveEnabled()) return false;
     if (role == BUS_CHASSIS) {
-      if (id == 0x331 && dlc >= 6 && dlc <= 8) return sendRoleFrame(BUS_CHASSIS, id, data, dlc);
-      if ((id == 0x3FD || id == 0x370) && dlc == 8) return sendRoleFrame(BUS_CHASSIS, id, data, dlc);
+      if (id == 0x331 && dlc >= 6 && dlc <= 8 && c.driveEnabled()) return sendRoleFrame(BUS_CHASSIS, id, data, dlc);
+      if (id == 0x3FD && dlc == 8) return sendRoleFrame(BUS_CHASSIS, id, data, dlc);
+      if (id == 0x293 && dlc == 8 && (c.apTierMode & 4U) && gState.isApActive()) return sendRoleFrame(BUS_CHASSIS, id, data, dlc);
+      if (id == 0x370 && dlc == 8 && c.nagKiller) return sendRoleFrame(BUS_CHASSIS, id, data, dlc);
       return false;
     }
     if (role == BUS_PARTY) {
-      if (id == 0x370 && dlc == 8) return sendRoleFrame(BUS_PARTY, id, data, dlc);
+      if (id == 0x370 && dlc == 8 && c.nagKiller) return sendRoleFrame(BUS_PARTY, id, data, dlc);
       return false;
     }
     return false;
