@@ -18,45 +18,55 @@ static void onCanStockFrame(BusRole role, uint32_t id, const uint8_t* data, uint
   gFeatures.onRxFrame(role, id, data, dlc, nowMs);
 }
 
-static void canRealtimeTask(void* /*arg*/) {
+static void onSessionEnd() {
+  gFeatures.cancelDriving();
+  gFeatures.battPreheat.reset("连接已重置，预热请求已停止");
+}
+
+static void canRealtimeTask(void*) {
   for (;;) {
-    gCan.pollRx();
-    uint32_t nowMs = millis();
-    gFeatures.tick(nowMs);
-    gCan.checkBusHealth(nowMs);
-    gState.tickSnapshotSupervisor(nowMs);
-    vTaskDelay(pdMS_TO_TICKS(1));
+    {
+      RuntimeLock lock;
+      gCan.checkBusHealth(millis());
+      gCan.pollRx();
+      gFeatures.tick(millis());
+    }
+    vTaskDelay(1);
   }
 }
 
 void setup() {
   Serial.begin(115200);
-  gConfig.begin();
-  if (gConfig.cfg.fastBootRestore && gConfig.hasValidSnapshot()) {
-    gState.restoreFromSnapshot(gConfig.savedSnap);
+  runtimeMutex = xSemaphoreCreateMutex();
+  if (!runtimeMutex || !gConfig.begin()) {
+    Serial.println("Settings unavailable. CAN and network disabled.");
+    return;
   }
-  gCan.begin(onCanStockFrame);
-
-  // Pin deterministic CAN RX/TX processing to Core 1 so Web/OTA traffic never stalls CAN timing
-  xTaskCreatePinnedToCore(
-      canRealtimeTask,
-      "can_rt",
-      6144,
-      nullptr,
-      5,
-      nullptr,
-      1);
-
-  // Start Wi-Fi AP (ESP-Hosted C6/C5) with automatic fallback to RMII Ethernet (192.168.4.1)
+  if (gConfig.cfg.modelConfirmed) {
+    gCan.begin(onCanStockFrame, onSessionEnd);
+    if (xTaskCreatePinnedToCore(canRealtimeTask,"can_rt",8192,nullptr,5,nullptr,1)!=pdPASS) {
+      Serial.println("CAN task unavailable. No vehicle requests.");
+    }
+  }
   gNet.begin();
   gWeb.begin();
-
-  Serial.printf("[%s v%s] Ready | Net=%s IP=%s\n",
-                FW_NAME, FW_VERSION,
+#ifdef P4_BUILD_VARIANT
+  Serial.println("P4_TARGET=" P4_BUILD_VARIANT);
+#endif
+  Serial.printf("[%s v%s] Ready | Net=%s IP=%s\n", FW_NAME, FW_VERSION,
                 gNet.modeLabel(), gNet.currentIp().c_str());
 }
 
 void loop() {
+  if (!gConfig.ready) { delay(1000); return; }
+  // A newly generated setup credential is available locally until changed.
+  // Never print the user's own Wi-Fi password.
+  static bool shown=false;
+  if (!Serial) shown=false;
+  if (!shown && Serial && gConfig.cfg.initialPassword) {
+    Serial.printf("Setup Wi-Fi password: %s\n",gConfig.cfg.wifiPass);
+    shown=true;
+  }
   gWeb.tick();
   delay(2);
 }

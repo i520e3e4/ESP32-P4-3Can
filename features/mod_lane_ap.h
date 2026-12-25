@@ -12,8 +12,16 @@ public:
   uint32_t autoBlinkerCount = 0;
   uint32_t autoResumeCount  = 0;
 
+  void cancel() {
+    _blinkerDir        = 0;
+    _waitingLaneFinish = false;
+    _stalkStage        = 0;
+    _swcResumeActive   = false;
+    _prevApActive      = false;
+  }
+
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
-    if (role != BUS_BODY) return;
+    if (role != BUS_BODY || !gConfig.cfg.driveEnabled()) return;
 
     // Follow-override left stalk (0x249) during NOA auto-blinker injection
     if (id == 0x249 && dlc == 4 && _blinkerDir != 0 && nowMs <= _blinkerEndMs) {
@@ -50,6 +58,10 @@ public:
   }
 
   void tick(uint32_t nowMs) {
+    if (!gConfig.cfg.driveEnabled()) {
+      cancel();
+      return;
+    }
     tickAutoBlinker(nowMs);
     tickContinuousAp(nowMs);
   }
@@ -108,18 +120,11 @@ private:
       return;
     }
 
-    if (!gConfig.cfg.autoBlinker || !gState.isApActive() || gState.speedKph < 30.0f) return;
+    if (!gConfig.cfg.autoBlinker || !gState.laneProposal() || !gState.speedValid || gState.speedKph < 30.0f) return;
     if (gState.turnSignal != 0 || (nowMs - _lastAutoBlinkerMs) < 4500) return;
 
-    // Detect NOA lane change proposal waiting for turn signal confirmation
-    uint8_t reqDir = 0;
-    if (gState.plannerState == 3) { // TP_EXTSTATE_LANECHANGE_REQUESTED
-      if (gState.behaviorType == 2) reqDir = 1;      // Left
-      else if (gState.behaviorType == 3) reqDir = 2; // Right
-    } else if (gState.ulcInProgress) {
-      if (gState.alcState == 6 || gState.alcState == 9) reqDir = 1;
-      else if (gState.alcState == 7 || gState.alcState == 10) reqDir = 2;
-    }
+    // Fresh NOA lane change proposal waiting for turn signal confirmation
+    uint8_t reqDir = (gState.behaviorType == 2) ? 1 : ((gState.behaviorType == 3) ? 2 : 0);
 
     if (reqDir != 0) {
       _blinkerDir        = reqDir;
@@ -141,8 +146,10 @@ private:
       return;
     }
 
-    // Cancel immediately on any brake application or low speed
-    if (gState.brakeApplied || gState.speedKph < 20.0f || gState.gear != 4) {
+    // Cancel immediately on unknown state, brake application, low speed, or non-D gear
+    if (!gState.apValid || !gState.gearValid || gState.gear != 4 ||
+        !gState.speedValid || gState.speedKph < 20.0f ||
+        !gState.brakeValid || gState.brakeApplied || !gState.torqueValid) {
       _waitingLaneFinish = false;
       _stalkStage        = 0;
       _swcResumeActive   = false;

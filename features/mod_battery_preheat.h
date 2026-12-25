@@ -1,73 +1,70 @@
 #pragma once
-#include <Arduino.h>
-#include "../core/board_config.h"
-#include "../core/config_store.h"
-#include "../core/vehicle_state.h"
 #include "../core/twai_manager.h"
 
 class ModBatteryPreheat {
 public:
   uint32_t txCount = 0;
+  const char* reason = "";
 
-  void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
-    if (role != BUS_BODY || (id != 0x347 && id != 0x082) || dlc != 8) return;
+  void reset(const char* message) {
+    gConfig.cfg.battPreheat = false;
+    _layout = 0;
+    reason = message;
+  }
+
+  const char* blocked(uint8_t target, uint32_t now) const {
+    if (!gCan.canRequestHeat()) return "车身总线未就绪";
+    const auto& body=gState.bus[BUS_BODY];
+    if (now-body.sessionStartMs < 15000 || body.sessionRx <= 1000) return "等待车身总线稳定";
+    if (!gState.battTempValid || !gState.battAvgMeasured) return "缺少有效的电池实测均温";
+    if (gState.battTempAvgC >= target) return "电池已达到目标温度";
+    if (!gState.tripPlanId || !gState.f347_tripPlan.valid || !gState.f3B3_vehCtrl2.valid) return "未识别本次连接的原车温控数据";
+    return nullptr;
+  }
+
+  bool start(uint32_t now) {
+    if (gConfig.cfg.battPreheat) return true;
+    const char* error = blocked(gConfig.cfg.battTargetC,now);
+    if (error) { reset(error); return false; }
+    _layout = gState.tripPlanId;
+    _startMs = _lastFeedbackMs = now;
+    reason = "已请求，等待车端反馈";
+    gConfig.cfg.battPreheat = true;
+    return true;
+  }
+
+  void tick(uint32_t now) {
     if (!gConfig.cfg.battPreheat) return;
-
-    checkTargetReached();
-    if (!gConfig.cfg.battPreheat) return;
-
-    uint8_t out[8];
-    memcpy(out, d, 8);
-    buildTripPlan(out);
-    if (memcmp(out, d, 8) != 0) {
-      if (gCan.sendFrame(BUS_BODY, id, out, 8)) {
-        txCount++;
-        _lastKeepAliveMs = nowMs;
-      }
+    const char* error = blocked(gConfig.cfg.battTargetC,now);
+    if (error) return reset(error);
+    if (_layout != gState.tripPlanId) return reset("温控数据来源已变化");
+    if (now - _startMs >= 30U*60U*1000U) return reset("本次请求已满 30 分钟");
+    if (gState.battHeatValid && gState.battHeatActive) {
+      reason = "检测到加热功率";
+      _lastFeedbackMs = now;
+    } else if (_layout == 0x347 && gState.battHeatRequestValid && gState.battHeatRequested) {
+      reason = "车端已请求加热，实际功率未知";
+      _lastFeedbackMs = now;
+    } else if (now - _lastFeedbackMs >= 30000U) {
+      reset("30 秒未检测到有效反馈，已停止请求");
+    } else {
+      reason = "已请求，等待车端反馈";
     }
   }
 
-  void tick(uint32_t nowMs) {
-    if (!gConfig.cfg.battPreheat) return;
-
-    checkTargetReached();
-    if (!gConfig.cfg.battPreheat) return;
-
-    // 250 ms keep-alive override on detected tripPlanning ID (0x082 or 0x347)
-    if (nowMs - _lastKeepAliveMs >= 250) {
-      _lastKeepAliveMs = nowMs;
-      uint8_t out[8] = {0x01, 0x7F, 0xFF, 0x02, 0xFF, 0x03, 0x00, 0x00};
-      if (gState.f347_tripPlan.valid) {
-        memcpy(out, gState.f347_tripPlan.data, 8);
-      }
-      buildTripPlan(out);
-      if (gCan.sendFrame(BUS_BODY, gState.tripPlanId, out, 8)) {
-        txCount++;
-      }
-    }
+  void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t now) {
+    if (role != BUS_BODY || id != 0x3B3 || dlc != 8 || !gConfig.cfg.battPreheat) return;
+    tick(now);
+    if (!gConfig.cfg.battPreheat || (d[2] & 0x80U)) return;
+    // Only forward a request to the vehicle's own thermal controller.
+    // Do not alter navigation, charge destination, target power or BMS data.
+    uint8_t out[8];
+    memcpy(out,d,8);
+    out[2] |= 0x80U;
+    if (gCan.requestHeat(id,out)) ++txCount;
   }
 
 private:
-  uint32_t _lastKeepAliveMs = 0;
-
-  static void checkTargetReached() {
-    if (gState.battTempValid && gState.battTempAvgC >= static_cast<float>(gConfig.cfg.battTargetC)) {
-      gConfig.cfg.battPreheat = false;
-    }
-  }
-
-  static void buildTripPlan(uint8_t out[8]) {
-    // UI_tripPlanning (0x347):
-    // bit 0: UI_tripPlanningActive = 1
-    // bit 1: UI_navToSupercharger = 1
-    // bits 2..4: UI_navFastchargerType = 3 (V3)
-    // bits 5..6: UI_battPreconditionOnNavState = 1 (ACTIVE_HEAT)
-    // bit 7: UI_requestActiveBatteryHeating = 1
-    out[0] = 0xAFU;
-    // UI_battPreconditionOnNavPowerReq: 8|8@1- (125, 0) -> 56 * 125W = 7000W
-    out[1] = 56U;
-    // UI_battPreconditionOnNavTargetT: 16|8@1+ (0.25, 0) -> targetC * 4
-    uint8_t targetRaw = static_cast<uint8_t>(constrain(gConfig.cfg.battTargetC, 25, 45) * 4U);
-    out[2] = targetRaw;
-  }
+  uint16_t _layout = 0;
+  uint32_t _startMs = 0, _lastFeedbackMs = 0;
 };

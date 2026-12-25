@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 #define FW_NAME    "ESP32-P4-3Can"
-#define FW_VERSION "1.0.10"
+#define FW_VERSION "1.1.3"
 
 // Logical CAN bus roles across vehicle architectures
 enum BusRole : uint8_t {
@@ -70,6 +70,22 @@ inline const char* roleName(BusRole role) {
     default:          return "UNKNOWN";
   }
 }
+
+// Reject pins already in use by SDIO, USB or Ethernet and duplicate assignments.
+inline bool validCanPins(const int8_t* tx, const int8_t* rx) {
+  uint64_t used = 0;
+  constexpr int reserved[] = {6, PIN_SDIO_CLK, PIN_SDIO_CMD, PIN_SDIO_D0, PIN_SDIO_D1,
+      PIN_SDIO_D2, PIN_SDIO_D3, PIN_SLAVE_RESET, 24, 25, PIN_ETH_MDC, PIN_ETH_MDIO, PIN_ETH_POWER,
+      28, 29, 30, 34, 35, 49, 50};
+  for (int pin : reserved) used |= 1ULL << pin;
+  for (int i = 0; i < BUS_COUNT * 2; ++i) {
+    int pin = (i % 2 ? rx : tx)[i/2];
+    if (pin < 0 || pin > 54 || (used & (1ULL << pin))) return false;
+    used |= 1ULL << pin;
+  }
+  return true;
+}
+
 
 inline bool profileIsStalkless(uint8_t profile) {
   return profile == PROFILE_HIGHLAND_STALKLESS;

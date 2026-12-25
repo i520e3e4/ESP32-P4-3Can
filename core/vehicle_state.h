@@ -13,6 +13,7 @@ struct CachedCanFrame {
 
 struct BusTelemetry {
   uint32_t rxFrames      = 0;
+  uint32_t sessionRx = 0, sessionStartMs = 0;
   uint32_t txFrames      = 0;
   uint32_t silentBlocked = 0;
   uint32_t lastRealRxMs  = 0;
@@ -95,273 +96,284 @@ public:
   // Per-role bus telemetry
   BusTelemetry bus[BUS_COUNT];
 
-  // Stock frame templates for clean read-modify-write overrides
+  // Live session templates (all cleared on invalidate / sleep / recovery)
   CachedCanFrame f294_wheel;
   CachedCanFrame f273_vehCtrl;
   CachedCanFrame f3B3_vehCtrl2;
   CachedCanFrame f347_tripPlan;
-  uint16_t       tripPlanId = 0x347; // Auto-detected: 0x082 (early HW3) or 0x347 (AMD HW3/HW4)
-  CachedCanFrame f334_powertrain;
-  CachedCanFrame f284_vehModes;
-  CachedCanFrame f3E9_bodyCtrl;
-  CachedCanFrame f249_leftStalk;
-  CachedCanFrame f229_rightStalk;
-  CachedCanFrame f3C2_swcMux1;
   CachedCanFrame f331_apTier;
   CachedCanFrame f3FD_apMux0;
   CachedCanFrame f3FD_apMux1;
-  CachedCanFrame f370_epasParty;
-  CachedCanFrame f370_epasChassis;
+  CachedCanFrame f249_leftStalk;
+  CachedCanFrame f229_rightStalk;
+  CachedCanFrame f3C2_swcMux1;
+  uint16_t tripPlanId = 0; // Unknown until an eligible observation this session.
+
+  bool gearValid = false, speedValid = false, brakeValid = false, torqueValid = false;
+  bool apValid = false, turnValid = false;
+  bool battAvgMeasured = false; // false for the 0x312 display estimate
+  bool battHeatValid = false;
+  bool battHeatRequestValid = false, battHeatRequested = false;
+  bool wheelFeedbackValid = false, wheelLevelValid = false;
+  bool seatFeedbackValid[5] = {};
+  bool ambientValid = false, flowValid = false, evapValid = false;
+  bool pedalValid = false;
+  uint16_t apTempSource = 0; // 0x5E9 processor, 0x3FC board, 0x499 camera
 
   bool isApActive() const {
-    return apState >= 3 && apState <= 6;
+    return apValid && millis() - _apMs <= AP_MS && apState >= 3 && apState <= 6;
+  }
+
+  // Ordinary autosteer is one of several active AP states.
+  bool isBasicApActive() const {
+    return isApActive() && apState == 3;
   }
 
   bool isNoaActive() const {
-    return apState == 5;
+    return isApActive() && apState == 5;
+  }
+
+  bool laneProposal() const {
+    return isNoaActive() && millis() - _plannerMs <= PLANNER_MS &&
+           plannerState == 3 && (behaviorType == 2 || behaviorType == 3);
   }
 
   bool isPark() const {
-    return (gear == 1 || gear == 0) && speedKph < 0.5f;
+    const uint32_t now = millis();
+    return gearValid && gear == 1 && now - _gearMs <= DRIVE_MS &&
+           speedValid && speedKph == 0.0f && now - _speedMs <= DRIVE_MS;
   }
 
   const char* gearLabel() const {
+    if (!gearValid || millis() - _gearMs > DRIVE_MS) return "--";
     switch (gear) {
       case 1: return "P";
       case 2: return "R";
       case 3: return "N";
       case 4: return "D";
-      default: return (speedKph < 0.5f && (bus[BUS_BODY].rxFrames > 0 || bus[BUS_CHASSIS].rxFrames > 0)) ? "P" : "--";
+      default: return "--";
     }
   }
 
   bool isRoleFresh(BusRole role, uint32_t nowMs) const {
+    if (role >= BUS_COUNT || bus[role].busOff) return false;
     uint32_t last = bus[role].lastRealRxMs;
-    return (last != 0) && ((nowMs - last) <= STOCK_SILENCE_TIMEOUT_MS);
+    return last != 0 && nowMs - last <= STOCK_SILENCE_TIMEOUT_MS;
   }
 
-  // Load pre-sleep stock CAN frame templates into RAM right at power-on
-  void restoreFromSnapshot(const CanSnapshotBlob& snap) {
-    if (snap.magic != SNAPSHOT_MAGIC) return;
-    if (snap.f331Dlc >= 6 && snap.f331Dlc <= 8) {
-      memcpy(f331_apTier.data, snap.f331, snap.f331Dlc);
-      f331_apTier.dlc   = snap.f331Dlc;
-      f331_apTier.valid = true;
+  // Topology changes, sleep and recovery end the old session. Keep counters,
+  // not liveness or previously accepted evidence.
+  void invalidate() {
+    VehicleState clean;
+    for (unsigned i = 0; i < BUS_COUNT; ++i) {
+      clean.bus[i] = bus[i];
+      clean.bus[i].lastRealRxMs = 0;
+      clean.bus[i].sessionRx = clean.bus[i].sessionStartMs = 0;
     }
-    if (snap.f3FD0Valid) {
-      memcpy(f3FD_apMux0.data, snap.f3FD0, 8);
-      f3FD_apMux0.dlc   = 8;
-      f3FD_apMux0.valid = true;
-    }
-    if (snap.f3FD1Valid) {
-      memcpy(f3FD_apMux1.data, snap.f3FD1, 8);
-      f3FD_apMux1.dlc   = 8;
-      f3FD_apMux1.valid = true;
-    }
-    if (snap.f294Valid) {
-      memcpy(f294_wheel.data, snap.f294, 8);
-      f294_wheel.dlc   = 8;
-      f294_wheel.valid = true;
-    }
-    if (snap.f273Valid) {
-      memcpy(f273_vehCtrl.data, snap.f273, 8);
-      f273_vehCtrl.dlc   = 8;
-      f273_vehCtrl.valid = true;
-    }
+    *this = clean;
   }
 
-  CanSnapshotBlob exportSnapshot() const {
-    CanSnapshotBlob s = {};
-    s.magic = SNAPSHOT_MAGIC;
-    if (f331_apTier.valid && f331_apTier.dlc >= 6) {
-      memcpy(s.f331, f331_apTier.data, f331_apTier.dlc);
-      s.f331Dlc = f331_apTier.dlc;
+  void expire(uint32_t now) {
+    if (now - _gearMs > DRIVE_MS) {
+      gearValid = false;
+      gear = 0;
+      accelMps2 = 0;
     }
-    if (f3FD_apMux0.valid) {
-      memcpy(s.f3FD0, f3FD_apMux0.data, 8);
-      s.f3FD0Valid = 1;
+    if (now - _speedMs > DRIVE_MS) {
+      speedValid = false;
+      speedKph = 0;
     }
-    if (f3FD_apMux1.valid) {
-      memcpy(s.f3FD1, f3FD_apMux1.data, 8);
-      s.f3FD1Valid = 1;
+    if (now - _torqueMs > 250) {
+      torqueValid = false;
+      driverTorqueNm = 0;
+      handsOnLevel = 0;
     }
-    if (f294_wheel.valid) {
-      memcpy(s.f294, f294_wheel.data, 8);
-      s.f294Valid = 1;
+    refreshBrake(now);
+    if (now - _apMs > AP_MS) clearAp();
+    if (now - _plannerMs > PLANNER_MS) clearPlanner();
+    if (now - _turnMs > 350) {
+      turnValid = false;
+      turnSignal = 0;
     }
-    if (f273_vehCtrl.valid) {
-      memcpy(s.f273, f273_vehCtrl.data, 8);
-      s.f273Valid = 1;
+    if (now - lastManualTurnMs > 350) manualStalkTurn = false;
+    if (now - _highwayMs > 2000) isHighway = false;
+    if (now - _pedalMs > 2000) {
+      pedalValid = false;
+      stockPedalMap = 0;
     }
-    return s;
-  }
-
-  // Automatically persist stock frame templates once captured and whenever vehicle enters sleep
-  void tickSnapshotSupervisor(uint32_t nowMs) {
-    bool anyAwake = isRoleFresh(BUS_BODY, nowMs) || isRoleFresh(BUS_CHASSIS, nowMs);
-
-    // Save once as soon as live CHASSIS templates are first acquired after boot
-    if (!_bootSnapChecked && f331_apTier.rxMs != 0 && f3FD_apMux0.rxMs != 0 && f3FD_apMux1.rxMs != 0) {
-      _bootSnapChecked = true;
-      gConfig.saveSnapshotIfChanged(exportSnapshot());
+    expireFrame(f294_wheel, now);
+    expireFrame(f273_vehCtrl, now);
+    expireFrame(f3B3_vehCtrl2, now);
+    expireFrame(f347_tripPlan, now);
+    expireFrame(f331_apTier, now);
+    expireFrame(f3FD_apMux0, now);
+    expireFrame(f3FD_apMux1, now);
+    expireFrame(f249_leftStalk, now);
+    expireFrame(f229_rightStalk, now);
+    expireFrame(f3C2_swcMux1, now);
+    if (!f294_wheel.valid) stockWheelLvl = 0;
+    if (now - _wheelMs > THERMAL_MS) {
+      wheelFeedbackValid = wheelHeaterOn = false;
+      wheelDutyPct = 0;
     }
-
-    // Save when vehicle transitions from awake -> sleep silence (while USB/12V power is still alive)
-    if (_wasAnyBusAwake && !anyAwake) {
-      if (f331_apTier.valid || f3FD_apMux0.valid || f294_wheel.valid) {
-        gConfig.saveSnapshotIfChanged(exportSnapshot());
-      }
+    if (now - _rightSeatMs > THERMAL_MS) {
+      wheelLevelValid = seatFeedbackValid[1] = false;
+      actualWheelLvl = actualSeatLvl[1] = 0;
     }
-    _wasAnyBusAwake = anyAwake;
+    if (now - _leftSeatMs > THERMAL_MS) {
+      seatFeedbackValid[0] = false;
+      actualSeatLvl[0] = 0;
+    }
+    if (now - _mcuMs > THERMAL_MS) mcuTempValid = false;
+    if (now - _apTempMs > THERMAL_MS) {
+      apTempValid = false;
+      apTempSource = 0;
+    }
+    if (now - _coolantMs > THERMAL_MS) coolantValid = ambientValid = false;
+    if (now - _flowMs > THERMAL_MS) {
+      flowValid = false;
+      batFlowLpm = ptFlowLpm = 0;
+    }
+    if (now - _cabinMs > THERMAL_MS) cabinTempValid = false;
+    if (now - _evapMs > THERMAL_MS) {
+      evapValid = false;
+      evapTempC = 0;
+      blowerRpm = evapWatts = 0;
+    }
+    if (now - _oilMs > THERMAL_MS) rearOilValid = false;
+    if (now - _pcsMs > THERMAL_MS) pcsTempValid = false;
+    if (now - _invFrontMs > THERMAL_MS) invFrontValid = false;
+    if (now - _invRearMs > THERMAL_MS) invRearValid = false;
+    if (now - _vitalsMs > THERMAL_MS) thVitalsValid = false;
+    if (now - _modeMs > THERMAL_MS) thModeValid = false;
+    if (now - _battMs > THERMAL_MS) battTempValid = battAvgMeasured = false;
+    refreshHeating(now);
   }
 
   void onStockFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
+    if (role >= BUS_COUNT || !d || !dlc || dlc > 8 || id > 0x7ff || bus[role].busOff) return;
+    if (!bus[role].sessionRx) bus[role].sessionStartMs = nowMs;
+    if (bus[role].sessionRx < UINT32_MAX) ++bus[role].sessionRx;
     bus[role].rxFrames++;
     bus[role].lastRealRxMs = nowMs;
 
+    const bool yl = gConfig.cfg.profile == PROFILE_MODEL_YL;
+    const BusRole dasBus = yl ? BUS_PARTY : BUS_CHASSIS;
     switch (id) {
-      case 0x118: { // DI_systemStatus (8B)
-        if (dlc >= 8) {
-          uint8_t g = CanCodec::getBitsLE(d, 21, 3);
-          if (g >= 1 && g <= 4) {
-            gear = g;
-          } else if ((g == 0 || g == 7) && speedKph < 0.5f) {
-            // Drive inverter reports SNA (7) when parked & idle
-            gear = 1;
-          }
-          uint8_t brk = CanCodec::getBitsLE(d, 19, 2);
-          if (brk <= 1) brakeApplied = (brk == 1);
-          int32_t accRaw = CanCodec::getSignedBitsLE(d, 52, 12);
-          if (accRaw != -2048) accelMps2 = accRaw * 0.01f;
-        }
+      case 0x118: { // DI_systemStatus. Invalid/SNA gear never means parked.
+        if (role != dasBus) return;
+        uint8_t raw = dlc >= 7 ? (d[2] >> 5) & 7 : 0;
+        gearValid = raw >= 1 && raw <= 4;
+        gear = gearValid ? raw : 0;
+        _gearMs = nowMs;
+        int32_t acc = dlc == 8 ? CanCodec::getSignedBitsLE(d, dlc, 52, 12) : -2048;
+        accelMps2 = acc != -2048 ? acc * 0.01f : 0.0f;
         break;
       }
 
-      case 0x257: { // DI_speed (8B)
-        if (dlc >= 8) {
-          uint32_t rawSpd = CanCodec::getBitsLE(d, 43, 13);
-          if (rawSpd != 0x1FFF) {
-            float s = rawSpd * 0.08f - 40.0f;
-            speedKph = (s > 0.1f) ? s : 0.0f;
-          }
-        }
+      case 0x257: { // PARTY DI_vehicleSpeed, signed physical units.
+        if (role != BUS_PARTY) return;
+        uint32_t raw = dlc >= 3 ? CanCodec::getBitsLE(d, dlc, 12, 12) : 0xfff;
+        speedValid = raw != 0xfff;
+        speedKph = speedValid ? (static_cast<int32_t>(raw) - 500) * 0.08f : 0.0f;
+        _speedMs = nowMs;
         break;
       }
 
-      case 0x145: { // ESP_status (8B)
-        if (dlc >= 6) {
-          uint8_t apply = CanCodec::getBitsLE(d, 29, 2);
-          if (apply == 1 || apply == 2) brakeApplied = true;
-          float bar = static_cast<float>(d[5]) - 30.0f;
-          brakeBar = (bar > 0.0f) ? bar : 0.0f;
+      // Keep brake sources independent and supersede only matching observations.
+      // DI_systemStatus cannot release an active brake reported by either.
+      case 0x145:
+      case 0x39D: {
+        if (role != BUS_CHASSIS) return;
+        if (id == 0x145) {
+          _espBrake.observeBrake(dlc == 8 ? (d[3] >> 5) & 3 : 0, nowMs);
+          brakeBar = _espBrake.valid && d[5] > 30 && d[5] != 0xff ? d[5] - 30 : 0;
+        } else {
+          _boosterBrake.observeBrake(dlc == 3 || dlc == 5 ? d[2] & 3 : 0, nowMs);
         }
+        refreshBrake(nowMs);
         break;
       }
 
-      case 0x39D: { // IBST_status (5B)
-        if (dlc >= 5) {
-          uint8_t ibstBrk = CanCodec::getBitsLE(d, 16, 2);
-          if (ibstBrk == 1 || ibstBrk == 2) brakeApplied = (ibstBrk >= 1);
-        }
+      case 0x370: {
+        if (role != BUS_PARTY) return;
+        const uint32_t raw = dlc == 8 ? CanCodec::getBitsBE(d, dlc, 19, 12) : 0xfff;
+        torqueValid = raw > 0 && raw < 4094 && !(d[0] & 4);
+        driverTorqueNm = torqueValid ? (static_cast<int32_t>(raw) - 2050) * 0.01f : 0.0f;
+        handsOnLevel = torqueValid ? CanCodec::getBitsLE(d, dlc, 38, 2) : 0;
+        _torqueMs = nowMs;
         break;
       }
 
-      case 0x370: { // EPAS3P_sysStatus / EPAS3S_sysStatus (8B)
-        if (dlc == 8 && role != BUS_BODY) {
-          uint32_t rawTrq = CanCodec::getBitsBE(d, 19, 12);
-          if (rawTrq != 0 && rawTrq != 0xFFF) {
-            driverTorqueNm = static_cast<float>(rawTrq) * 0.01f - 20.5f;
-          }
-          handsOnLevel = CanCodec::getBitsLE(d, 38, 2);
-          if (role == BUS_PARTY)   saveFrame(f370_epasParty, d, dlc, nowMs);
-          if (role == BUS_CHASSIS) saveFrame(f370_epasChassis, d, dlc, nowMs);
+      case 0x399: {
+        if (role != dasBus) return;
+        const uint8_t raw = d[0] & 15;
+        if (dlc < 6 || !(raw <= 6 || raw == 8 || raw == 9 || raw == 14)) {
+          clearAp();
+          break;
         }
+        if (raw != 5 || !apValid || nowMs - _apMs > AP_MS) clearPlanner();
+        apValid = true;
+        _apMs = nowMs;
+        apState = raw;
+        handsOnState = CanCodec::getBitsLE(d, dlc, 42, 4);
+        alcState = dlc >= 7 ? CanCodec::getBitsLE(d, dlc, 46, 5) : 0;
         break;
       }
 
-      case 0x399: { // DAS_status (8B)
-        if (dlc == 8) {
-          apState      = CanCodec::getBitsLE(d, 0, 4);
-          handsOnState = CanCodec::getBitsLE(d, 42, 4);
-          alcState     = CanCodec::getBitsLE(d, 46, 5);
+      case 0x24A: {
+        if (role != dasBus) return;
+        if (dlc != 8 || !apValid || apState != 5 || nowMs - _apMs > AP_MS) {
+          clearPlanner();
+          break;
         }
+        _plannerMs = nowMs;
+        plannerState = CanCodec::getBitsLE(d, dlc, 28, 4);
+        ulcInProgress = CanCodec::getBitsLE(d, dlc, 52, 1);
+        behaviorType = CanCodec::getBitsLE(d, dlc, 56, 2);
         break;
       }
 
-      case 0x24A: { // DAS_visualDebug (8B)
-        if (dlc == 8) {
-          plannerState  = CanCodec::getBitsLE(d, 28, 4);
-          ulcInProgress = (CanCodec::getBitsLE(d, 52, 1) == 1);
-          behaviorType  = CanCodec::getBitsLE(d, 56, 2);
-        }
+      case 0x3F5: { // Actual indicator state, independent of momentary stalk/button presses.
+        if (role != BUS_CHASSIS || yl) return;
+        const uint8_t left = d[0] & 3, right = (d[0] >> 2) & 3;
+        turnValid = dlc == 8 && left < 3 && right < 3;
+        turnSignal = turnValid && ((left != 0) != (right != 0)) ? (left ? 1 : 2) : 0;
+        _turnMs = nowMs;
         break;
       }
 
-      case 0x249: { // SCCM_leftStalk (4B)
-        if (dlc == 4 && role == BUS_BODY) {
+      case 0x249:
+      case 0x3C2: {
+        if (role != BUS_BODY) return;
+        if (id == 0x249 && dlc == 4) {
           saveFrame(f249_leftStalk, d, dlc, nowMs);
-          uint8_t st = CanCodec::getBitsLE(d, 16, 4);
-          if (st >= 1 && st <= 4) { // UP -> Right turn
-            turnSignal = 2;
-            manualStalkTurn = true;
-            lastManualTurnMs = nowMs;
-          } else if (st >= 5 && st <= 8) { // DOWN -> Left turn
-            turnSignal = 1;
-            manualStalkTurn = true;
-            lastManualTurnMs = nowMs;
-          }
-        }
+          const uint8_t st = d[2] & 15;
+          manualStalkTurn = st >= 1 && st <= 8;
+        } else if (id == 0x3C2 && dlc == 8 && (d[0] & 3) == 1) {
+          saveFrame(f3C2_swcMux1, d, dlc, nowMs);
+          manualStalkTurn = ((d[3] >> 6) == 2) || (((d[5] >> 4) & 3) == 2);
+        } else break;
+        if (manualStalkTurn) lastManualTurnMs = nowMs;
         break;
       }
 
-      case 0x229: { // SCCM_rightStalk (3B)
-        if (dlc == 3 && role == BUS_BODY) {
+      case 0x229: { // SCCM_rightStalk (3B, BODY)
+        if (role == BUS_BODY && dlc == 3) {
           saveFrame(f229_rightStalk, d, dlc, nowMs);
         }
         break;
       }
 
-      case 0x3C2: { // VCLEFT_switchStatus (8B)
-        if (dlc == 8 && role == BUS_BODY) {
-          uint8_t mux = d[0] & 0x01U;
-          if (mux == 1) {
-            saveFrame(f3C2_swcMux1, d, dlc, nowMs);
-            uint8_t lBtn = CanCodec::getBitsLE(d, 30, 2);
-            uint8_t rBtn = CanCodec::getBitsLE(d, 44, 2);
-            if (lBtn == 1 || lBtn == 2) {
-              turnSignal = 1;
-              manualStalkTurn = true;
-              lastManualTurnMs = nowMs;
-            } else if (rBtn == 1 || rBtn == 2) {
-              turnSignal = 2;
-              manualStalkTurn = true;
-              lastManualTurnMs = nowMs;
-            }
-          }
-        }
-        break;
-      }
-
-      case 0x3E9: { // DAS_bodyControls (8B)
-        if (dlc == 8 && role == BUS_BODY) {
-          saveFrame(f3E9_bodyCtrl, d, dlc, nowMs);
-          uint8_t ti = CanCodec::getBitsLE(d, 8, 3);
-          if (ti == 1) turnSignal = 1;
-          else if (ti == 2) turnSignal = 2;
-          else if (ti == 0 && (nowMs - lastManualTurnMs > 1200)) turnSignal = 0;
-        }
-        break;
-      }
-
-      case 0x331: { // Autopilot tier / config on CHASSIS (6B)
+      case 0x331: { // Autopilot tier / config on CHASSIS (6..8B)
         if (role == BUS_CHASSIS && dlc >= 6) {
           saveFrame(f331_apTier, d, dlc, nowMs);
         }
         break;
       }
 
-      case 0x3FD: { // UI_autopilotControl (8B, mux = d[0] & 7)
-        if (dlc == 8 && (role == BUS_CHASSIS || !f3FD_apMux0.valid)) {
+      case 0x3FD: { // UI_autopilotControl (8B, CHASSIS)
+        if (role == BUS_CHASSIS && dlc == 8) {
           uint8_t mux = d[0] & 0x07U;
           if (mux == 0) saveFrame(f3FD_apMux0, d, dlc, nowMs);
           else if (mux == 1) saveFrame(f3FD_apMux1, d, dlc, nowMs);
@@ -382,9 +394,7 @@ public:
       case 0x273: { // UI_vehicleControl (8B, BODY)
         if (dlc == 8 && role == BUS_BODY) {
           saveFrame(f273_vehCtrl, d, dlc, nowMs);
-          actualSeatLvl[2] = (d[5] >> 6) & 0x03U; // RL
-          actualSeatLvl[3] = d[6] & 0x03U;        // RC
-          actualSeatLvl[4] = (d[6] >> 2) & 0x03U; // RR
+          // Rear seat command levels are requests, not measured feedback.
         }
         break;
       }
@@ -400,7 +410,10 @@ public:
         if (dlc == 8 && role == BUS_BODY) {
           wheelHeaterOn = ((d[6] & 0x80U) != 0);
           uint8_t pct   = d[7] & 0x7FU;
-          if (pct <= 100) wheelDutyPct = pct;
+          wheelFeedbackValid = pct <= 100;
+          wheelDutyPct = wheelFeedbackValid ? pct : 0;
+          if (!wheelFeedbackValid) wheelHeaterOn = false;
+          _wheelMs = nowMs;
         }
         break;
       }
@@ -409,18 +422,24 @@ public:
         if (dlc == 8 && role == BUS_BODY) {
           uint8_t mux = d[0] & 0x07U;
           if (mux == 0) {
-            if (CanCodec::getBitsLE(d, 26, 1) == 1) {
-              uint32_t rawCab = CanCodec::getBitsLE(d, 30, 11);
+            cabinTempValid = false;
+            if (CanCodec::getBitsLE(d, dlc, 26, 1) == 1) {
+              uint32_t rawCab = CanCodec::getBitsLE(d, dlc, 30, 11);
               if (rawCab < 2040) {
                 cabinTempC     = rawCab * 0.1f - 40.0f;
                 cabinTempValid = true;
+                _cabinMs = nowMs;
               }
             }
           } else if (mux == 3) {
             uint8_t wl = d[3] & 0x03U;
             actualWheelLvl = (wl == 3) ? 2 : (wl == 1 ? 1 : 0);
+            _rightSeatMs = nowMs;
+            wheelLevelValid = seatFeedbackValid[1] = true;
             actualSeatLvl[1] = (d[0] >> 4) & 0x03U; // FR
           } else if (mux == 4) {
+            _leftSeatMs = nowMs;
+            seatFeedbackValid[0] = true;
             actualSeatLvl[0] = (d[2] >> 2) & 0x03U; // FL
           }
         }
@@ -428,28 +447,32 @@ public:
       }
 
       case 0x353: { // UI_status (8B, CHASSIS/BODY) - MCU CPU & PCB temperature
-        if (dlc == 8) {
-          int32_t pcb = CanCodec::getSignedBitsLE(d, 48, 8) + 40;
-          int32_t cpu = CanCodec::getSignedBitsLE(d, 56, 8) + 40;
+        if (dlc == 8 && role != BUS_PARTY) {
+          int32_t pcb = CanCodec::getSignedBitsLE(d, dlc, 48, 8) + 40;
+          int32_t cpu = CanCodec::getSignedBitsLE(d, dlc, 56, 8) + 40;
           if (cpu > -30 && cpu < 130 && pcb > -30 && pcb < 130) {
             mcuCpuTempC  = static_cast<int16_t>(cpu);
             mcuPcbTempC  = static_cast<int16_t>(pcb);
             mcuTempValid = true;
+            _mcuMs = nowMs;
           }
         }
         break;
       }
 
       case 0x321: { // VCFRONT_sensors (8B, BODY/CHASSIS) - Coolant inlet & ambient temps
-        if (dlc == 8) {
-          uint32_t rawBat = CanCodec::getBitsLE(d, 0, 10);
-          uint32_t rawPt  = CanCodec::getBitsLE(d, 10, 11);
-          uint8_t  rawAmb = d[5];
+        if (dlc == 8 && role != BUS_PARTY) {
+          uint32_t rawBat = CanCodec::getBitsLE(d, dlc, 0, 10);
+          uint32_t rawPt  = CanCodec::getBitsLE(d, dlc, 10, 11);
+          uint8_t  rawAmb = d[3];
+          coolantValid = ambientValid = false;
           if (rawBat < 1020 && rawPt < 2040) {
             batInletTempC = rawBat * 0.125f - 40.0f;
             ptInletTempC  = rawPt * 0.125f - 40.0f;
-            if (rawAmb != 0xFF) ambientTempC = rawAmb * 0.5f - 40.0f;
+            ambientValid = rawAmb != 0 && rawAmb != 0xff;
+            ambientTempC = ambientValid ? rawAmb * 0.5f - 40.0f : 0;
             coolantValid  = true;
+            _coolantMs = nowMs;
           }
         }
         break;
@@ -457,97 +480,103 @@ public:
 
       case 0x241: { // VCFRONT_coolant (7B, BODY) - Battery & powertrain coolant pump flow (LPM)
         if (dlc >= 7 && role == BUS_BODY) {
-          uint32_t bFlow = CanCodec::getBitsLE(d, 0, 9);
-          uint32_t pFlow = CanCodec::getBitsLE(d, 22, 9);
-          if (bFlow <= 450) batFlowLpm = bFlow * 0.1f;
-          if (pFlow <= 450) ptFlowLpm  = pFlow * 0.1f;
+          uint32_t bFlow = CanCodec::getBitsLE(d, dlc, 0, 9);
+          uint32_t pFlow = CanCodec::getBitsLE(d, dlc, 22, 9);
+          flowValid = bFlow <= 450 && pFlow <= 450;
+          batFlowLpm = flowValid ? bFlow * 0.1f : 0;
+          ptFlowLpm = flowValid ? pFlow * 0.1f : 0;
+          _flowMs = nowMs;
         }
         break;
       }
 
       case 0x20C: { // VCRIGHT_hvacRequest (8B, BODY) - Evaporator temp, power, blower RPM
         if (dlc == 8 && role == BUS_BODY) {
-          uint32_t wReq = CanCodec::getBitsLE(d, 0, 11);
-          uint32_t evap = CanCodec::getBitsLE(d, 13, 11);
-          uint32_t rpm  = CanCodec::getBitsLE(d, 32, 10);
-          if (wReq <= 2000) evapWatts = static_cast<uint16_t>(wReq * 5U);
-          if (evap < 2040)  evapTempC = evap * 0.1f - 40.0f;
-          if (rpm <= 1020)  blowerRpm = static_cast<uint16_t>(rpm * 5U);
+          uint32_t wReq = CanCodec::getBitsLE(d, dlc, 0, 11);
+          uint32_t evap = CanCodec::getBitsLE(d, dlc, 13, 11);
+          uint32_t rpm  = CanCodec::getBitsLE(d, dlc, 32, 10);
+          evapValid = wReq <= 2000 && evap < 2040 && rpm <= 1020;
+          evapWatts = evapValid ? static_cast<uint16_t>(wReq * 5U) : 0;
+          evapTempC = evapValid ? evap * 0.1f - 40.0f : 0;
+          blowerRpm = evapValid ? static_cast<uint16_t>(rpm * 5U) : 0;
+          _evapMs = nowMs;
         }
         break;
       }
 
       case 0x395: { // DIR_oilPump (8B, BODY/PARTY) - Rear drive unit oil temp & flow
-        if (dlc >= 4 && d[3] != 0xFF) {
+        if (role != BUS_CHASSIS && dlc >= 4 && d[3] != 0xFF) {
           rearOilTempC   = static_cast<int16_t>(d[3]) - 40;
           rearOilFlowLpm = d[2] * 0.1f;
           rearOilValid   = true;
+          _oilMs = nowMs;
         }
         break;
       }
 
       case 0x2A4: { // PCS_thermalStatus (8B, BODY) - PCS DCDC & Charger temp
         if (dlc == 8 && role == BUS_BODY) {
-          int32_t rawA  = CanCodec::getSignedBitsLE(d, 0, 11);
-          int32_t rawB  = CanCodec::getSignedBitsLE(d, 11, 11);
-          int32_t rawC  = CanCodec::getSignedBitsLE(d, 22, 11);
-          int32_t rawDc = CanCodec::getSignedBitsLE(d, 33, 11);
+          int32_t rawA  = CanCodec::getSignedBitsLE(d, dlc, 0, 11);
+          int32_t rawB  = CanCodec::getSignedBitsLE(d, dlc, 11, 11);
+          int32_t rawC  = CanCodec::getSignedBitsLE(d, dlc, 22, 11);
+          int32_t rawDc = CanCodec::getSignedBitsLE(d, dlc, 33, 11);
           int32_t hotChg = max(rawA, max(rawB, rawC));
           if (rawDc > -1000 && rawDc < 1000) {
             pcsDcdcTempC = rawDc * 0.1f + 40.0f;
             pcsChgTempC  = hotChg * 0.1f + 40.0f;
             pcsTempValid = true;
+            _pcsMs = nowMs;
           }
         }
         break;
       }
 
       case 0x201: { // VCFRONT_status (8B) - Pumps, Fan & Octovalve mode
-        if (dlc == 8) {
+        if (dlc == 8 && role == BUS_BODY) {
           uint8_t mux = d[0] & 0x07U;
           if (mux == 0) {
-            pumpBatRpm    = static_cast<uint16_t>(CanCodec::getBitsLE(d, 3, 8) * 30U);
-            pumpPtRpm     = static_cast<uint16_t>(CanCodec::getBitsLE(d, 11, 8) * 30U);
-            radFanRpm     = static_cast<uint16_t>(CanCodec::getBitsLE(d, 19, 8) * 40U);
+            pumpBatRpm    = static_cast<uint16_t>(CanCodec::getBitsLE(d, dlc, 3, 8) * 30U);
+            pumpPtRpm     = static_cast<uint16_t>(CanCodec::getBitsLE(d, dlc, 11, 8) * 30U);
+            radFanRpm     = static_cast<uint16_t>(CanCodec::getBitsLE(d, dlc, 19, 8) * 40U);
             thVitalsValid = true;
+            _vitalsMs = nowMs;
           } else if (mux == 1) {
-            valveMode   = CanCodec::getBitsLE(d, 32, 2);
-            hpReqMode   = CanCodec::getBitsLE(d, 51, 3);
+            valveMode   = CanCodec::getBitsLE(d, dlc, 32, 2);
+            hpReqMode   = CanCodec::getBitsLE(d, dlc, 51, 3);
             thModeValid = true;
+            _modeMs = nowMs;
           }
         }
         break;
       }
 
       case 0x376: { // DIF_temperature (8B) - Front Drive Inverter stator
-        if (dlc == 8 && (d[0] & 0x07U) == 0 && d[3] != 0) {
+        if (role == BUS_BODY && dlc == 8 && (d[0] & 0x07U) == 0 && d[3] != 0 && d[3] != 0xff) {
           invFrontTempC = static_cast<int16_t>(d[3]) - 40;
           invFrontValid = true;
+          _invFrontMs = nowMs;
         }
         break;
       }
 
       case 0x315: { // DIR_temperature (8B) - Rear Drive Inverter stator
-        if (dlc == 8 && (d[0] & 0x07U) == 0 && d[3] != 0) {
+        if (role == BUS_BODY && dlc == 8 && (d[0] & 0x07U) == 0 && d[3] != 0 && d[3] != 0xff) {
           invRearTempC = static_cast<int16_t>(d[3]) - 40;
           invRearValid = true;
+          _invRearMs = nowMs;
         }
         break;
       }
 
       case 0x3FC: { // APP_boardTemperatures (8B, CHASSIS) - fallback if 0x5E9 m171 absent
-        if (dlc >= 1 && d[0] != 0 && !apTempValid) {
-          int16_t tBoard = static_cast<int16_t>(d[0]) - 128;
-          if (tBoard > -30 && tBoard < 130) {
-            apSocTempC  = tBoard;
-            apTempValid = true;
-          }
-        }
+        if (role == BUS_CHASSIS && d[0] != 0)
+          updateApTemp(id, static_cast<int16_t>(d[0]) - 128, nowMs);
         break;
       }
 
       case 0x238: { // UI_driverAssistMapData (8B) - Highway / controlled-access road context
-        if (dlc >= 5) {
+        if (dlc >= 5 && role == BUS_CHASSIS) {
+          _highwayMs = nowMs;
           bool gpsMatch   = ((d[3] >> 4) & 0x01U) != 0;
           bool ctrlAccess = ((d[4] >> 5) & 0x01U) != 0;
           isHighway = (gpsMatch && ctrlAccess);
@@ -557,83 +586,88 @@ public:
 
       case 0x5E9: { // APP_alertLog (8B, CHASSIS) - AP computer chip temps (mux 171)
         if (dlc >= 6 && role == BUS_CHASSIS) {
-          uint16_t alertId = CanCodec::getBitsLE(d, 0, 14);
+          uint16_t alertId = CanCodec::getBitsLE(d, dlc, 0, 14);
           if (alertId == 171) {
             int16_t tA = static_cast<int16_t>(d[2]) - 128;
             int16_t tB = static_cast<int16_t>(d[3]) - 128;
             int16_t tP = static_cast<int16_t>(d[4]) - 128;
             int16_t mx = max(tA, max(tB, tP));
-            if (mx > -30 && mx < 130) {
-              apSocTempC  = mx;
-              apTempValid = true;
-            }
+            updateApTemp(id, mx, nowMs);
           }
         }
         break;
       }
 
       case 0x499: { // APP_cameraTemperatures (8B, CHASSIS) - fallback if 0x5E9 m171 not active
-        if (dlc >= 5 && role == BUS_CHASSIS && !apTempValid) {
-          int16_t tCam = static_cast<int16_t>(d[3]) - 60;
-          if (tCam > -30 && tCam < 120) {
-            apSocTempC  = tCam;
-            apTempValid = true;
-          }
+        if (dlc >= 5 && role == BUS_CHASSIS && d[3] != 0xff)
+          updateApTemp(id, static_cast<int16_t>(d[3]) - 60, nowMs);
+        break;
+      }
+
+      case 0x332: { // BMS pack thermistor minimum, maximum and measured mean.
+        if (role != BUS_BODY || (d[0] & 3) != 0) return;
+        battAvgMeasured = dlc >= 6 && d[2] != 0xff && d[3] <= d[4] && d[4] <= d[2];
+        battTempValid = battAvgMeasured;
+        if (battAvgMeasured) {
+          battTempMaxC = d[2] * 0.5f - 40;
+          battTempMinC = d[3] * 0.5f - 40;
+          battTempAvgC = d[4] * 0.5f - 40;
+          _battMs = nowMs;
         }
         break;
       }
 
-      case 0x332: { // BMS_bmbMinMax (6B, BODY/VEH)
-        if (dlc >= 6 && (d[0] & 0x03U) == 0) {
-          if (d[2] != 0xFF && d[4] != 0xFF) {
-            battTempMaxC  = d[2] * 0.5f - 40.0f;
-            battTempMinC  = d[3] * 0.5f - 40.0f;
-            battTempAvgC  = d[4] * 0.5f - 40.0f;
-            battTempValid = true;
-          }
-        }
-        break;
-      }
-
-      case 0x312: { // BMS_thermalStatus (8B, BODY/VEH)
-        if (dlc == 8 && (d[0] & 0x03U) == 0) {
-          // Note: bit 30 is BMS_activeHeatingWorthwhile (advisory), not active heater state
-          if (!battTempValid) {
-            uint32_t minRaw = CanCodec::getBitsLE(d, 32, 10);
-            uint32_t maxRaw = CanCodec::getBitsLE(d, 43, 11);
-            if (minRaw < 1000 && maxRaw < 2000) {
-              battTempMinC  = minRaw * 0.2f - 40.0f;
-              battTempMaxC  = maxRaw * 0.1f - 40.0f;
-              battTempAvgC  = (battTempMinC + battTempMaxC) * 0.5f;
-              battTempValid = true;
-            }
-          }
+      case 0x312: { // Display estimate only. Do not use midpoint for automatic heat control.
+        if (role != BUS_BODY || dlc != 8 || (d[0] & 3) != 0) return;
+        if (battAvgMeasured && nowMs - _battMs <= THERMAL_MS) break;
+        battAvgMeasured = false;
+        const uint32_t lo = CanCodec::getBitsLE(d, dlc, 32, 10);
+        const uint32_t hi = CanCodec::getBitsLE(d, dlc, 43, 11);
+        battTempValid = lo * 2 <= hi && hi < 1275;
+        if (battTempValid) {
+          battTempMinC = lo * 0.2f - 40;
+          battTempMaxC = hi * 0.1f - 40;
+          battTempAvgC = (battTempMinC + battTempMaxC) * 0.5f;
+          _battMs = nowMs;
         }
         break;
       }
 
       case 0x082:
-      case 0x347: { // UI_tripPlanning (8B, BODY) - 0x082 on early HW3, 0x347 on newer HW3/HW4
+      case 0x347: { // BODY trip planning. A charger alert can share the second ID.
+        if (role != BUS_BODY || dlc != 8) return;
+        if (id == 0x347 && (tripPlanId == 0x082 || (d[5] & 0xfc))) return;
+        tripPlanId = static_cast<uint16_t>(id);
+        saveFrame(f347_tripPlan, d, dlc, nowMs);
+        refreshHeating(nowMs);
+        break;
+      }
+
+      case 0x2E5:
+      case 0x266: { // Actual stator heating power. Only reliable on the 0x082 layout.
+        if (role != BUS_BODY || dlc != 8) return;
+        auto& side = id == 0x2E5 ? _frontHeat : _rearHeat;
+        side.valid = d[4] != 0xff;
+        side.active = side.valid && d[4] > 0;
+        side.ms = nowMs;
+        refreshHeating(nowMs);
+        break;
+      }
+
+      case 0x3A1: { // Vehicle-side heating power target, distinct from actual heat feedback.
+        if (role != BUS_BODY || dlc != 8 || (d[0] & 1) != 1) return;
+        uint8_t power = d[5] >> 1;
+        battHeatRequestValid = power != 127;
+        battHeatRequested = battHeatRequestValid && power != 0;
+        _heatRequestMs = nowMs;
+        break;
+      }
+
+      case 0x334: {
         if (dlc == 8 && role == BUS_BODY) {
-          if (id == 0x082 || tripPlanId != 0x082) {
-            tripPlanId = static_cast<uint16_t>(id);
-            saveFrame(f347_tripPlan, d, dlc, nowMs);
-          }
-        }
-        break;
-      }
-
-      case 0x334: { // UI_powertrainControl (8B, BODY/CHASSIS)
-        if (dlc == 8 && (role == BUS_BODY || !f334_powertrain.valid)) {
-          saveFrame(f334_powertrain, d, dlc, nowMs);
-          stockPedalMap = CanCodec::getBitsLE(d, 5, 2);
-        }
-        break;
-      }
-
-      case 0x284: { // UI_vehicleModes (8B, BODY/CHASSIS)
-        if (dlc == 8 && (role == BUS_BODY || !f284_vehModes.valid)) {
-          saveFrame(f284_vehModes, d, dlc, nowMs);
+          stockPedalMap = CanCodec::getBitsLE(d, dlc, 5, 2);
+          pedalValid = stockPedalMap < 3;
+          _pedalMs = nowMs;
         }
         break;
       }
@@ -644,13 +678,82 @@ public:
   }
 
 private:
-  bool _bootSnapChecked = false;
-  bool _wasAnyBusAwake  = false;
+  static constexpr uint32_t DRIVE_MS = 500;
+  static constexpr uint32_t AP_MS = 1000;
+  static constexpr uint32_t PLANNER_MS = 2000;
+  static constexpr uint32_t THERMAL_MS = 5000;
+  uint32_t _gearMs = 0, _speedMs = 0, _torqueMs = 0, _turnMs = 0, _pedalMs = 0;
+  uint32_t _apMs = 0, _plannerMs = 0, _highwayMs = 0;
+  uint32_t _battMs = 0, _heatRequestMs = 0;
+  uint32_t _wheelMs = 0, _leftSeatMs = 0, _rightSeatMs = 0;
+  uint32_t _mcuMs = 0, _apTempMs = 0, _coolantMs = 0, _flowMs = 0;
+  uint32_t _cabinMs = 0, _evapMs = 0, _oilMs = 0, _pcsMs = 0;
+  uint32_t _invFrontMs = 0, _invRearMs = 0, _vitalsMs = 0, _modeMs = 0;
+
+  struct Feedback {
+    bool valid = false;
+    bool active = false;
+    uint32_t ms = 0;
+    void expire(uint32_t now, uint32_t timeout) {
+      if (now - ms > timeout) active = valid = false;
+    }
+    void observeBrake(uint8_t code, uint32_t now) {
+      valid = code == 1 || code == 2;
+      active = code == 2;
+      ms = now;
+    }
+  };
+  Feedback _espBrake, _boosterBrake, _frontHeat, _rearHeat;
+
+  void refreshBrake(uint32_t now) {
+    _espBrake.expire(now, 250);
+    _boosterBrake.expire(now, 250);
+    if (!_espBrake.valid) brakeBar = 0;
+    brakeApplied = _espBrake.active || _boosterBrake.active;
+    brakeValid = (_espBrake.valid || _boosterBrake.valid) &&
+                 !(_espBrake.valid && _boosterBrake.valid && _espBrake.active != _boosterBrake.active);
+  }
+
+  void refreshHeating(uint32_t now) {
+    _frontHeat.expire(now, 2000);
+    _rearHeat.expire(now, 2000);
+    battHeatValid = tripPlanId == 0x082 && (_frontHeat.valid || _rearHeat.valid);
+    battHeatActive = battHeatValid && (_frontHeat.active || _rearHeat.active);
+    if (now - _heatRequestMs > 2000) battHeatRequested = battHeatRequestValid = false;
+  }
+
+  void clearAp() {
+    apValid = false;
+    handsOnState = alcState = apState = 0;
+    clearPlanner();
+  }
+
+  void clearPlanner() {
+    plannerState = behaviorType = 0;
+    ulcInProgress = false;
+  }
+
+  void updateApTemp(uint16_t id, int16_t temp, uint32_t now) {
+    if (temp <= -30 || temp >= 130) return;
+    if (apTempValid && now - _apTempMs <= THERMAL_MS) {
+      if (apTempSource == 0x5E9 && id != 0x5E9) return;
+      if (apTempSource == 0x3FC && id == 0x499) return;
+    }
+    apSocTempC = temp;
+    apTempValid = true;
+    apTempSource = id;
+    _apTempMs = now;
+  }
+
+  static void expireFrame(CachedCanFrame& slot, uint32_t now) {
+    if (slot.valid && now - slot.rxMs > STOCK_SILENCE_TIMEOUT_MS) slot = {};
+  }
 
   static void saveFrame(CachedCanFrame& slot, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
+    if (dlc != sizeof(slot.data)) return;
     memcpy(slot.data, d, dlc);
-    slot.dlc   = dlc;
-    slot.rxMs  = nowMs;
+    slot.dlc = dlc;
+    slot.rxMs = nowMs;
     slot.valid = true;
   }
 };

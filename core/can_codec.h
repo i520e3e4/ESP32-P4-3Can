@@ -1,77 +1,85 @@
 #pragma once
-#include <stdint.h>
 #include <stddef.h>
+#include <stdint.h>
 
 namespace CanCodec {
 
-// Extract unsigned little-endian (Intel @1+) DBC signal (up to 32 bits)
-inline uint32_t getBitsLE(const uint8_t* data, uint8_t startBit, uint8_t bitLen) {
-  if (bitLen == 0 || bitLen > 32) return 0;
+// Raw pointers must include the actual DLC. For fixed arrays, the overloads
+// below infer capacity. Reject the whole operation before touching the buffer.
+inline bool fits(const uint8_t* data, size_t size, uint8_t start, uint8_t bits) {
+  return data && size > 0 && size <= 8 && bits > 0 && bits <= 32 &&
+         start + bits <= size * 8;
+}
+
+inline uint32_t getBitsLE(const uint8_t* data, size_t size, uint8_t start, uint8_t bits) {
+  if (!fits(data, size, start, bits)) return 0;
+  const unsigned first = start / 8;
+  const unsigned last = (start + bits - 1) / 8;
   uint64_t raw = 0;
-  for (int i = 7; i >= 0; --i) {
-    raw = (raw << 8) | data[i];
-  }
-  uint64_t mask = (bitLen == 32) ? 0xFFFFFFFFULL : ((1ULL << bitLen) - 1ULL);
-  return static_cast<uint32_t>((raw >> startBit) & mask);
+  for (unsigned i = first; i <= last; ++i)
+    raw |= static_cast<uint64_t>(data[i]) << (8 * (i - first));
+  return static_cast<uint32_t>((raw >> (start % 8)) & ((1ULL << bits) - 1));
 }
 
-// Extract signed little-endian (@1-) DBC signal
-inline int32_t getSignedBitsLE(const uint8_t* data, uint8_t startBit, uint8_t bitLen) {
-  uint32_t u = getBitsLE(data, startBit, bitLen);
-  if (bitLen < 32 && (u & (1UL << (bitLen - 1)))) {
-    u |= (~0UL << bitLen);
-  }
-  return static_cast<int32_t>(u);
+inline int32_t getSignedBitsLE(const uint8_t* data, size_t size, uint8_t start, uint8_t bits) {
+  if (!fits(data, size, start, bits)) return 0;
+  const int64_t value = getBitsLE(data, size, start, bits);
+  return static_cast<int32_t>(value >= (1LL << (bits - 1)) ? value - (1LL << bits) : value);
 }
 
-// Write unsigned little-endian (Intel @1+) DBC signal into 8-byte buffer
-inline void setBitsLE(uint8_t* data, uint8_t startBit, uint8_t bitLen, uint32_t value) {
-  if (bitLen == 0 || bitLen > 32) return;
-  uint64_t raw = 0;
-  for (int i = 7; i >= 0; --i) {
-    raw = (raw << 8) | data[i];
+inline bool setBitsLE(uint8_t* data, size_t size, uint8_t start, uint8_t bits, uint32_t value) {
+  if (!fits(data, size, start, bits)) return false;
+  for (unsigned i = 0; i < bits; ++i) {
+    unsigned pos = start + i;
+    uint8_t mask = 1u << (pos % 8);
+    uint8_t& slot = data[pos / 8];
+    slot = (value & (1u << i)) ? (slot | mask) : (slot & ~mask);
   }
-  uint64_t mask = (bitLen == 32) ? 0xFFFFFFFFULL : ((1ULL << bitLen) - 1ULL);
-  raw &= ~(mask << startBit);
-  raw |= ((static_cast<uint64_t>(value) & mask) << startBit);
-  for (int i = 0; i < 8; ++i) {
-    data[i] = static_cast<uint8_t>((raw >> (i * 8)) & 0xFF);
-  }
+  return true;
 }
 
-// Extract unsigned big-endian (Motorola @0+, startBit = MSB position) signal
-inline uint32_t getBitsBE(const uint8_t* data, uint8_t startBit, uint8_t bitLen) {
-  uint32_t out = 0;
-  int byteIdx = startBit / 8;
-  int bitIdx  = startBit % 8;
-  for (uint8_t i = 0; i < bitLen; ++i) {
-    out <<= 1;
-    if (byteIdx >= 0 && byteIdx < 8) {
-      out |= (data[byteIdx] >> bitIdx) & 0x01U;
-    }
-    if (--bitIdx < 0) {
-      bitIdx = 7;
-      ++byteIdx;
-    }
-  }
-  return out;
+// Motorola DBC start is the MSB, counting bit positions from the LSB of
+// each byte. Convert to a contiguous MSB-first offset before checking bounds.
+inline uint32_t getBitsBE(const uint8_t* data, size_t size, uint8_t start, uint8_t bits) {
+  const uint8_t first = start ^ 7u;
+  if (!fits(data, size, first, bits)) return 0;
+  uint32_t value = 0;
+  for (unsigned pos = first; pos < first + bits; ++pos)
+    value = (value << 1) | ((data[pos / 8] >> (7 - pos % 8)) & 1u);
+  return value;
 }
 
-// Write unsigned big-endian (Motorola @0+, startBit = MSB position) signal
-inline void setBitsBE(uint8_t* data, uint8_t startBit, uint8_t bitLen, uint32_t value) {
-  int byteIdx = startBit / 8;
-  int bitIdx  = startBit % 8;
-  for (int i = static_cast<int>(bitLen) - 1; i >= 0; --i) {
-    if (byteIdx >= 0 && byteIdx < 8) {
-      uint8_t bitVal = (value >> i) & 0x01U;
-      if (bitVal) data[byteIdx] |= static_cast<uint8_t>(1U << bitIdx);
-      else        data[byteIdx] &= static_cast<uint8_t>(~(1U << bitIdx));
-    }
-    if (--bitIdx < 0) {
-      bitIdx = 7;
-      ++byteIdx;
-    }
+inline bool setBitsBE(uint8_t* data, size_t size, uint8_t start, uint8_t bits, uint32_t value) {
+  const uint8_t first = start ^ 7u;
+  if (!fits(data, size, first, bits)) return false;
+  for (unsigned i = 0; i < bits; ++i) {
+    unsigned pos = first + i;
+    uint8_t mask = 1u << (7 - pos % 8);
+    uint8_t& slot = data[pos / 8];
+    slot = (value & (1u << (bits - 1 - i))) ? (slot | mask) : (slot & ~mask);
   }
+  return true;
+}
+
+template<size_t N>
+inline uint32_t getBitsLE(const uint8_t (&d)[N], uint8_t start, uint8_t bits) {
+  return getBitsLE(d, N, start, bits);
+}
+template<size_t N>
+inline int32_t getSignedBitsLE(const uint8_t (&d)[N], uint8_t start, uint8_t bits) {
+  return getSignedBitsLE(d, N, start, bits);
+}
+template<size_t N>
+inline bool setBitsLE(uint8_t (&d)[N], uint8_t start, uint8_t bits, uint32_t value) {
+  return setBitsLE(d, N, start, bits, value);
+}
+template<size_t N>
+inline uint32_t getBitsBE(const uint8_t (&d)[N], uint8_t start, uint8_t bits) {
+  return getBitsBE(d, N, start, bits);
+}
+template<size_t N>
+inline bool setBitsBE(uint8_t (&d)[N], uint8_t start, uint8_t bits, uint32_t value) {
+  return setBitsBE(d, N, start, bits, value);
 }
 
 // Standard additive CAN checksum: (ID_low + ID_high + sum(payload)) & 0xFF

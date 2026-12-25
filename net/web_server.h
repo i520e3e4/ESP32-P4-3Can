@@ -3,7 +3,7 @@
 #include <WebServer.h>
 #include <Update.h>
 #include "../core/board_config.h"
-#include "../core/config_store.h"
+#include "../core/settings.h"
 #include "../core/vehicle_state.h"
 #include "../features/feature_hub.h"
 #include "../ui/web_ui_gz.h"
@@ -12,33 +12,72 @@
 class AppWebServer {
 public:
   void begin() {
+    const char* extra[] = { "X-P4-Request" };
+    _srv.collectHeaders(extra,1);
     _srv.on("/", HTTP_GET, [this]() { handleRoot(); });
     _srv.on("/api/state", HTTP_GET, [this]() { handleState(); });
-    _srv.on("/api/set", HTTP_POST, [this]() { handleSet(); });
-    _srv.on("/api/service_mode", HTTP_POST, [this]() { handleServiceMode(); });
-    _srv.on("/api/sys", HTTP_POST, [this]() { handleSystem(); });
-    _srv.on(
-        "/api/ota",
-        HTTP_POST,
-        [this]() { handleOtaDone(); },
-        [this]() { handleOtaChunk(); });
-    _srv.onNotFound([this]() { handleRoot(); });
+    _srv.on("/api/set", HTTP_POST, [this]() { if (isPageRequest()) handleSet(); });
+    _srv.on("/api/service_mode", HTTP_POST, [this]() { if (isPageRequest()) handleServiceMode(); });
+    _srv.on("/api/sys", HTTP_POST, [this]() { if (isPageRequest()) handleSystem(); });
+    _srv.on("/api/ota", HTTP_POST, [this]() { handleOtaDone(); }, [this]() { handleOtaChunk(); });
+    _srv.onNotFound([this]() { reply(404,"接口不存在或已停用"); });
     _srv.begin();
   }
 
   void tick() {
-    _srv.handleClient();
-    if (_pendingReboot && millis() >= _rebootAtMs) {
-      ESP.restart();
+    if (_pendingReboot) {
+      if (int32_t(millis()-_rebootAtMs)>=0) ESP.restart();
+      return;
     }
+    _srv.handleClient();
+    if (_uploadOpen && millis()-_lastUploadMs>15000) stopUpload("上传超时");
   }
 
 private:
   WebServer _srv{80};
-  bool      _pendingReboot = false;
-  uint32_t  _rebootAtMs    = 0;
-  bool      _otaOk         = false;
-  String    _otaErr;
+  bool _pendingReboot=false, _uploadOpen=false, _fileComplete=false;
+  uint32_t _rebootAtMs=0, _lastUploadMs=0;
+  String _otaErr;
+  uint8_t _otaHeader[24]={};
+  size_t _received=0;
+  static constexpr size_t appCapacity=0x300000;
+#ifdef P4_BUILD_VARIANT
+  // Detect a renamed project or board image before Update selects the new
+  // partition. This is a compatibility check, not a signature.
+  size_t _namePos=0, _targetPos=0;
+  template<size_t N>
+  static void scanTag(const char (&tag)[N], size_t& pos, const uint8_t* bytes, size_t n) {
+    for (size_t i=0; i<n && pos<N; ++i) {
+      if (bytes[i]==uint8_t(tag[pos])) ++pos;
+      else pos=bytes[i]==uint8_t(tag[0]) ? 1 : 0;
+    }
+  }
+  static constexpr char projectTag[]=FW_NAME;
+  static constexpr char boardTag[]="P4_TARGET=" P4_BUILD_VARIANT;
+#endif
+  VehicleState _view;
+
+  // No second login. The custom header keeps ordinary cross-site forms
+  // from issuing a write. It is not a password or an authentication token.
+  bool isPageRequest(bool respond=true) {
+    if (_srv.header("X-P4-Request")!="1") {
+      if (respond) reply(403,"请求已拒绝，请刷新页面");
+      return false;
+    }
+    return true;
+  }
+
+  void reply(int code, const char* message, bool reboot=false) {
+    String body = code==200 ? "{\"ok\":true,\"msg\":" : "{\"ok\":false,\"msg\":";
+    appendEscapedJson(body,message);
+    body += reboot ? ",\"reboot\":true}" : "}";
+    _srv.sendHeader("Cache-Control","no-store");
+    _srv.send(code,"application/json; charset=utf-8",body);
+    if (reboot) {
+      _pendingReboot=true;
+      _rebootAtMs=millis()+700;
+    }
+  }
 
   static void appendEscapedJson(String& out, const char* s) {
     out += '"';
@@ -63,80 +102,116 @@ private:
   }
 
   void handleState() {
-    uint32_t nowMs = millis();
+    AppConfig c;
+    uint32_t nowMs;
+    bool strobe, serviceReady;
+    int pedal;
+    const char* reason;
+    {
+      RuntimeLock lock;
+      nowMs=millis();
+      gState.expire(nowMs);
+      _view=gState;
+      c=gConfig.cfg;
+      strobe=c.driveEnabled() && gFeatures.driveAux.isStrobeActive();
+      pedal=gFeatures.driveAux.effectivePedalTarget();
+      serviceReady=_view.isPark() && gCan.bodyReady();
+      reason=gFeatures.battPreheat.reason;
+    }
     String j;
-    j.reserve(1150);
+    if (!j.reserve(3200)) return reply(503,"内存不足");
 
     j += '{';
     j += "\"ver\":\"" FW_VERSION "\",";
     j += "\"up\":" + String(nowMs / 1000UL) + ",";
     j += "\"gear\":\"";
-    j += gState.gearLabel();
+    j += _view.gearLabel();
     j += "\",";
-    j += "\"spd\":" + String(gState.speedKph, 1) + ",";
-    j += "\"ap\":" + String(gState.isApActive() ? 1 : 0) + ",";
-    j += "\"apRaw\":" + String(gState.apState) + ",";
-    j += "\"nagReq\":" + String(gState.handsOnState) + ",";
-    j += "\"nagPulse\":" + String(gFeatures.nag.isPulsing() ? 1 : 0) + ",";
-    j += "\"turn\":" + String(gState.turnSignal) + ",";
-    j += "\"trq\":" + String(gState.driverTorqueNm, 2) + ",";
-    j += "\"brk\":" + String(gState.brakeApplied ? 1 : 0) + ",";
-    j += "\"strobe\":" + String(gFeatures.driveAux.isStrobeActive() ? 1 : 0) + ",";
-
+    j += "\"spd\":" + String(_view.speedKph, 1) + ",";
+    j += "\"ap\":" + String(_view.isApActive() ? 1 : 0) + ",";
+    j += "\"basicAp\":" + String(_view.isBasicApActive() ? 1 : 0) + ",";
+    j += "\"apRaw\":" + String(_view.apState) + ",";
+    j += "\"nagReq\":" + String(_view.handsOnState) + ",";
+    j += "\"apValid\":" + String(_view.apValid ? 1 : 0) + ",";
+    j += "\"spdValid\":" + String(_view.speedValid ? 1 : 0) + ",";
+    j += "\"parkReady\":" + String(_view.isPark() ? 1 : 0) + ",";
+    j += "\"strobe\":" + String(strobe ? 1 : 0) + ",";
+    j += "\"serviceReady\":" + String(serviceReady ? 1 : 0) + ",";
+    j += "\"effPedal\":" + String(pedal) + ",";
+    j += "\"stkPedal\":" + String(_view.pedalValid ? _view.stockPedalMap : -1) + ",";
+    j += "\"turn\":" + String(_view.turnSignal) + ",";
+    j += "\"trq\":" + String(_view.driverTorqueNm, 2) + ",";
+    j += "\"brk\":" + String(_view.brakeApplied ? 1 : 0) + ",";
     // Battery & cabin heating feedback
-    j += "\"bValid\":" + String(gState.battTempValid ? 1 : 0) + ",";
-    j += "\"bTemp\":" + String(gState.battTempAvgC, 1) + ",";
-    j += "\"bMin\":" + String(gState.battTempMinC, 1) + ",";
-    j += "\"bMax\":" + String(gState.battTempMaxC, 1) + ",";
-    j += "\"bHeat\":" + String(gConfig.cfg.battPreheat ? 1 : 0) + ",";
-    j += "\"wDuty\":" + String(gState.wheelDutyPct) + ",";
-    j += "\"wOn\":" + String(gState.wheelHeaterOn ? 1 : 0) + ",";
-    j += "\"wAct\":" + String(gState.actualWheelLvl) + ",";
-    j += "\"wStk\":" + String(gState.stockWheelLvl) + ",";
+    j += "\"bValid\":" + String(_view.battTempValid ? 1 : 0) + ",";
+    j += "\"bTemp\":" + String(_view.battTempAvgC, 1) + ",";
+    j += "\"bMin\":" + String(_view.battTempMinC, 1) + ",";
+    j += "\"bMax\":" + String(_view.battTempMaxC, 1) + ",";
+    j += "\"bHeat\":" + String(_view.battHeatActive ? 1 : 0) + ",";
+    j += "\"bHeatValid\":" + String(_view.battHeatValid ? 1 : 0) + ",";
+    j += "\"bRequested\":" + String(_view.battHeatRequested ? 1 : 0) + ",";
+    j += "\"bRequestValid\":" + String(_view.battHeatRequestValid ? 1 : 0) + ",";
+    j += "\"bMeasured\":" + String(_view.battAvgMeasured ? 1 : 0) + ",";
+    j += "\"wValid\":" + String(_view.wheelFeedbackValid ? 1 : 0) + ",";
+    j += "\"wActValid\":" + String(_view.wheelLevelValid ? 1 : 0) + ",";
+    j += "\"wStkValid\":" + String(_view.f294_wheel.valid ? 1 : 0) + ",";
+    j += "\"bReason\":";
+    appendEscapedJson(j,reason);
+    j += ",\"sValid\":[";
+    for (int i=0;i<5;++i) {
+      if (i) j += ',';
+      j += _view.seatFeedbackValid[i] ? '1' : '0';
+    }
+    j += "],";
+    j += "\"wDuty\":" + String(_view.wheelDutyPct) + ",";
+    j += "\"wOn\":" + String(_view.wheelHeaterOn ? 1 : 0) + ",";
+    j += "\"wAct\":" + String(_view.actualWheelLvl) + ",";
+    j += "\"wStk\":" + String(_view.stockWheelLvl) + ",";
     j += "\"sAct\":[";
     for (int i = 0; i < 5; ++i) {
       if (i) j += ',';
-      j += String(gState.actualSeatLvl[i]);
+      j += String(_view.actualSeatLvl[i]);
     }
     j += "],";
-    j += "\"effPedal\":" + String(gFeatures.driveAux.effectivePedalTarget()) + ",";
-    j += "\"stkPedal\":" + String(gState.stockPedalMap) + ",";
-
     // Thermal loop & compute unit chip temperatures
     j += "\"thm\":{";
-    j += "\"mcuOk\":" + String(gState.mcuTempValid ? 1 : 0) + ",";
-    j += "\"mcuCpu\":" + String(gState.mcuCpuTempC) + ",";
-    j += "\"mcuPcb\":" + String(gState.mcuPcbTempC) + ",";
-    j += "\"apOk\":" + String(gState.apTempValid ? 1 : 0) + ",";
-    j += "\"apSoc\":" + String(gState.apSocTempC) + ",";
-    j += "\"coolOk\":" + String(gState.coolantValid ? 1 : 0) + ",";
-    j += "\"batIn\":" + String(gState.batInletTempC, 1) + ",";
-    j += "\"ptIn\":" + String(gState.ptInletTempC, 1) + ",";
-    j += "\"amb\":" + String(gState.ambientTempC, 1) + ",";
-    j += "\"batFlw\":" + String(gState.batFlowLpm, 1) + ",";
-    j += "\"ptFlw\":" + String(gState.ptFlowLpm, 1) + ",";
-    j += "\"cabOk\":" + String(gState.cabinTempValid ? 1 : 0) + ",";
-    j += "\"cabT\":" + String(gState.cabinTempC, 1) + ",";
-    j += "\"evapT\":" + String(gState.evapTempC, 1) + ",";
-    j += "\"rpm\":" + String(gState.blowerRpm) + ",";
-    j += "\"evapW\":" + String(gState.evapWatts) + ",";
-    j += "\"oilOk\":" + String(gState.rearOilValid ? 1 : 0) + ",";
-    j += "\"oilT\":" + String(gState.rearOilTempC) + ",";
-    j += "\"oilFlw\":" + String(gState.rearOilFlowLpm, 1) + ",";
-    j += "\"pcsOk\":" + String(gState.pcsTempValid ? 1 : 0) + ",";
-    j += "\"pcsT\":" + String(gState.pcsDcdcTempC, 1) + ",";
-    j += "\"chgT\":" + String(gState.pcsChgTempC, 1) + ",";
-    j += "\"invFOk\":" + String(gState.invFrontValid ? 1 : 0) + ",";
-    j += "\"invFT\":" + String(gState.invFrontTempC) + ",";
-    j += "\"invROk\":" + String(gState.invRearValid ? 1 : 0) + ",";
-    j += "\"invRT\":" + String(gState.invRearTempC) + ",";
-    j += "\"vitOk\":" + String(gState.thVitalsValid ? 1 : 0) + ",";
-    j += "\"pBat\":" + String(gState.pumpBatRpm) + ",";
-    j += "\"pPt\":" + String(gState.pumpPtRpm) + ",";
-    j += "\"fan\":" + String(gState.radFanRpm) + ",";
-    j += "\"mdOk\":" + String(gState.thModeValid ? 1 : 0) + ",";
-    j += "\"vMd\":" + String(gState.valveMode) + ",";
-    j += "\"hpReq\":" + String(gState.hpReqMode);
+    j += "\"apSource\":" + String(_view.apTempSource) + ",";
+    j += "\"ambOk\":" + String(_view.ambientValid ? 1 : 0) + ",";
+    j += "\"flowOk\":" + String(_view.flowValid ? 1 : 0) + ",";
+    j += "\"evapOk\":" + String(_view.evapValid ? 1 : 0) + ",";
+    j += "\"mcuOk\":" + String(_view.mcuTempValid ? 1 : 0) + ",";
+    j += "\"mcuCpu\":" + String(_view.mcuCpuTempC) + ",";
+    j += "\"mcuPcb\":" + String(_view.mcuPcbTempC) + ",";
+    j += "\"apOk\":" + String(_view.apTempValid ? 1 : 0) + ",";
+    j += "\"apSoc\":" + String(_view.apSocTempC) + ",";
+    j += "\"coolOk\":" + String(_view.coolantValid ? 1 : 0) + ",";
+    j += "\"batIn\":" + String(_view.batInletTempC, 1) + ",";
+    j += "\"ptIn\":" + String(_view.ptInletTempC, 1) + ",";
+    j += "\"amb\":" + String(_view.ambientTempC, 1) + ",";
+    j += "\"batFlw\":" + String(_view.batFlowLpm, 1) + ",";
+    j += "\"ptFlw\":" + String(_view.ptFlowLpm, 1) + ",";
+    j += "\"cabOk\":" + String(_view.cabinTempValid ? 1 : 0) + ",";
+    j += "\"cabT\":" + String(_view.cabinTempC, 1) + ",";
+    j += "\"evapT\":" + String(_view.evapTempC, 1) + ",";
+    j += "\"rpm\":" + String(_view.blowerRpm) + ",";
+    j += "\"evapW\":" + String(_view.evapWatts) + ",";
+    j += "\"oilOk\":" + String(_view.rearOilValid ? 1 : 0) + ",";
+    j += "\"oilT\":" + String(_view.rearOilTempC) + ",";
+    j += "\"oilFlw\":" + String(_view.rearOilFlowLpm, 1) + ",";
+    j += "\"pcsOk\":" + String(_view.pcsTempValid ? 1 : 0) + ",";
+    j += "\"pcsT\":" + String(_view.pcsDcdcTempC, 1) + ",";
+    j += "\"chgT\":" + String(_view.pcsChgTempC, 1) + ",";
+    j += "\"invFOk\":" + String(_view.invFrontValid ? 1 : 0) + ",";
+    j += "\"invFT\":" + String(_view.invFrontTempC) + ",";
+    j += "\"invROk\":" + String(_view.invRearValid ? 1 : 0) + ",";
+    j += "\"invRT\":" + String(_view.invRearTempC) + ",";
+    j += "\"vitOk\":" + String(_view.thVitalsValid ? 1 : 0) + ",";
+    j += "\"pBat\":" + String(_view.pumpBatRpm) + ",";
+    j += "\"pPt\":" + String(_view.pumpPtRpm) + ",";
+    j += "\"fan\":" + String(_view.radFanRpm) + ",";
+    j += "\"mdOk\":" + String(_view.thModeValid ? 1 : 0) + ",";
+    j += "\"vMd\":" + String(_view.valveMode) + ",";
+    j += "\"hpReq\":" + String(_view.hpReqMode);
     j += "},";
 
     // 3 CAN role statuses (BODY=0, CHASSIS=1, PARTY=2)
@@ -144,47 +219,49 @@ private:
     for (uint8_t r = 0; r < BUS_COUNT; ++r) {
       if (r) j += ',';
       BusRole role  = static_cast<BusRole>(r);
-      uint8_t port  = roleToPhysPort(gConfig.cfg.profile, role);
-      bool    fresh = gState.isRoleFresh(role, nowMs);
-      uint32_t age  = (gState.bus[r].lastRealRxMs == 0) ? 99999UL : (nowMs - gState.bus[r].lastRealRxMs);
+      uint8_t port  = roleToPhysPort(c.profile, role);
+      bool    fresh = _view.isRoleFresh(role, nowMs);
+      uint32_t age  = (_view.bus[r].lastRealRxMs == 0) ? 99999UL : (nowMs - _view.bus[r].lastRealRxMs);
       j += '{';
       j += "\"name\":\"";
       j += roleName(role);
       j += "\",";
       j += "\"port\":" + String(port + 1) + ",";
-      j += "\"txPin\":" + String(gConfig.cfg.canTx[port]) + ",";
-      j += "\"rxPin\":" + String(gConfig.cfg.canRx[port]) + ",";
-      j += "\"rx\":" + String(gState.bus[r].rxFrames) + ",";
-      j += "\"tx\":" + String(gState.bus[r].txFrames) + ",";
-      j += "\"blk\":" + String(gState.bus[r].silentBlocked) + ",";
+      j += "\"txPin\":" + String(c.canTx[port]) + ",";
+      j += "\"rxPin\":" + String(c.canRx[port]) + ",";
+      j += "\"rx\":" + String(_view.bus[r].rxFrames) + ",";
+      j += "\"tx\":" + String(_view.bus[r].txFrames) + ",";
+      j += "\"blk\":" + String(_view.bus[r].silentBlocked) + ",";
       j += "\"fresh\":" + String(fresh ? 1 : 0) + ",";
       j += "\"age\":" + String(age) + ",";
-      j += "\"off\":" + String(gState.bus[r].busOff ? 1 : 0) + ",";
-      j += "\"ok\":" + String(gState.bus[r].driverInstalled ? 1 : 0);
+      j += "\"off\":" + String(_view.bus[r].busOff ? 1 : 0) + ",";
+      j += "\"ok\":" + String(_view.bus[r].driverInstalled ? 1 : 0);
       j += '}';
     }
     j += "],";
 
     // Active configuration
-    const AppConfig& c = gConfig.cfg;
     j += "\"cfg\":{";
     j += "\"profile\":" + String(c.profile) + ",";
     j += "\"mdlOk\":" + String(c.modelConfirmed ? 1 : 0) + ",";
     j += "\"skin\":" + String(c.carSkin) + ",";
+    j += "\"assist\":" + String(c.assist ? 1 : 0) + ",";
     j += "\"nag\":" + String(c.nagKiller ? 1 : 0) + ",";
     j += "\"blinker\":" + String(c.autoBlinker ? 1 : 0) + ",";
     j += "\"contAp\":" + String(c.continuousAp ? 1 : 0) + ",";
-    j += "\"dmsOff\":" + String(c.dmsSuppress ? 1 : 0) + ",";
-    j += "\"apTier\":" + String(c.apTierMode) + ",";
+    j += "\"tlssc\":" + String(c.apTierMode ? 1 : 0) + ",";
     j += "\"tlHwy\":" + String(c.tlsscHighwayBlock ? 1 : 0) + ",";
     j += "\"tlNoa\":" + String(c.tlsscNoaBlock ? 1 : 0) + ",";
-    j += "\"hwy\":" + String(gState.isHighway ? 1 : 0) + ",";
-    j += "\"noa\":" + String(gState.isNoaActive() ? 1 : 0) + ",";
-    j += "\"fbRst\":" + String(c.fastBootRestore ? 1 : 0) + ",";
-    j += "\"snapOk\":" + String(gConfig.hasValidSnapshot() ? 1 : 0) + ",";
+    j += "\"dmsOff\":" + String(c.dmsSuppress ? 1 : 0) + ",";
     j += "\"fsdViz\":" + String(c.fsdViz ? 1 : 0) + ",";
     j += "\"vizPause\":" + String(c.fsdVizPauseOnAp ? 1 : 0) + ",";
+    j += "\"fbRst\":" + String(c.fastBootRestore ? 1 : 0) + ",";
+    j += "\"pedal\":" + String(c.pedalMode) + ",";
+    j += "\"apChill\":" + String(c.apAutoChill ? 1 : 0) + ",";
+    j += "\"brkMode\":" + String(c.brakeStrobeMode) + ",";
     j += "\"sum85\":" + String(c.summon85m ? 1 : 0) + ",";
+    j += "\"hwy\":" + String(_view.isHighway ? 1 : 0) + ",";
+    j += "\"noa\":" + String(_view.isNoaActive() ? 1 : 0) + ",";
     j += "\"htOn\":" + String(c.heatOverride ? 1 : 0) + ",";
     j += "\"wHeat\":" + String(c.wheelHeat) + ",";
     j += "\"sHeat\":[";
@@ -193,12 +270,8 @@ private:
       j += String(c.seatHeat[i]);
     }
     j += "],";
-    j += "\"htUnlock\":" + String(c.heatConfigUnlock ? 1 : 0) + ",";
     j += "\"bPre\":" + String(c.battPreheat ? 1 : 0) + ",";
     j += "\"bTgt\":" + String(c.battTargetC) + ",";
-    j += "\"pedal\":" + String(c.pedalMode) + ",";
-    j += "\"apChill\":" + String(c.apAutoChill ? 1 : 0) + ",";
-    j += "\"brkMode\":" + String(c.brakeStrobeMode) + ",";
     j += "\"txPins\":[" + String(c.canTx[0]) + "," + String(c.canTx[1]) + "," + String(c.canTx[2]) + "],";
     j += "\"rxPins\":[" + String(c.canRx[0]) + "," + String(c.canRx[1]) + "," + String(c.canRx[2]) + "],";
     j += "\"wfHide\":" + String(c.wifiHidden ? 1 : 0) + ",";
@@ -221,229 +294,243 @@ private:
     _srv.send(200, "application/json; charset=utf-8", j);
   }
 
+  AppConfig readConfig() {
+    RuntimeLock lock;
+    return gConfig.cfg;
+  }
+
   void handleSet() {
-    AppConfig& c    = gConfig.cfg;
-    bool pushAp     = false;
-    bool pushHeat   = false;
-    bool saveNeeded = false;
-
-    auto has = [this](const char* k) { return _srv.hasArg(k); };
-    auto val = [this](const char* k) { return _srv.arg(k).toInt(); };
-
-    if (has("nag"))      { c.nagKiller       = (val("nag") != 0);      saveNeeded = true; }
-    if (has("blinker"))  { c.autoBlinker     = (val("blinker") != 0);  saveNeeded = true; }
-    if (has("contAp"))   { c.continuousAp    = (val("contAp") != 0);   saveNeeded = true; }
-    if (has("dmsOff"))   { c.dmsSuppress     = (val("dmsOff") != 0);   saveNeeded = true; pushAp = true; }
-    if (has("apTier"))   {
-      c.apTierMode = constrain(val("apTier"), 0, 3);
-      if (c.apTierMode < 2) c.summon85m = false;
-      saveNeeded = true;
-      pushAp = true;
-    }
-    if (has("tlHwy"))    { c.tlsscHighwayBlock = (val("tlHwy") != 0); saveNeeded = true; pushAp = true; }
-    if (has("tlNoa"))    { c.tlsscNoaBlock     = (val("tlNoa") != 0); saveNeeded = true; pushAp = true; }
-    if (has("fbRst"))    { c.fastBootRestore = (val("fbRst") != 0);    saveNeeded = true; }
-    if (has("fsdViz"))   { c.fsdViz          = (val("fsdViz") != 0);   saveNeeded = true; pushAp = true; }
-    if (has("vizPause")) { c.fsdVizPauseOnAp = (val("vizPause") != 0); saveNeeded = true; pushAp = true; }
-    if (has("sum85"))    {
-      bool req = (val("sum85") != 0);
-      c.summon85m = (req && c.apTierMode >= 2);
-      saveNeeded = true;
-      pushAp = true;
-    }
-
-    if (has("htOn"))     { c.heatOverride = (val("htOn") != 0); saveNeeded = true; pushHeat = true; }
-    if (has("wHeat"))    { c.wheelHeat = constrain(val("wHeat"), -1, 3); saveNeeded = true; pushHeat = true; }
-    for (int i = 0; i < 5; ++i) {
-      char key[4];
-      snprintf(key, sizeof(key), "s%d", i);
-      if (has(key)) {
-        c.seatHeat[i] = constrain(val(key), -1, 3);
-        saveNeeded    = true;
-        pushHeat      = true;
+    if (maintenance || _srv.args()!=1) return reply(400,"每次只能更改一项设置");
+    String key=_srv.argName(0), value=_srv.arg(0);
+    if (key=="bPre" || key=="htOn" || key=="wHeat" ||
+        (key.length()==2 && key[0]=='s')) {
+      // A heat request belongs only to the live session. Validate and apply
+      // it in one critical section, without saving a stale copy to flash.
+      const char* error;
+      int code=400;
+      {
+        RuntimeLock lock;
+        AppConfig next=gConfig.cfg;
+        error=applySetting(next,key.c_str(),value.c_str());
+        if (!error) {
+          code=409;
+          gState.expire(millis());
+          if (key=="bPre") {
+            auto& preheat=gFeatures.battPreheat;
+            if (!next.battPreheat) preheat.reset("已手动停止");
+            else if (!preheat.start(millis())) error=preheat.reason;
+          } else if (next.heatOverride && !gCan.canRequestHeat()) {
+            error="车身总线未就绪";
+          } else {
+            gConfig.cfg=next;
+          }
+        }
       }
+      return error ? reply(code,error) : reply(200,"");
     }
-    if (has("htUnlock")) { c.heatConfigUnlock = (val("htUnlock") != 0); saveNeeded = true; pushHeat = true; }
-
-    if (has("preset")) {
-      String p = _srv.arg("preset");
-      if (p == "all_stock") {
-        c.heatOverride    = false;
-        c.wheelHeat       = -1;
-        for (int i = 0; i < 5; ++i) c.seatHeat[i] = -1;
-        c.battPreheat     = false;
-        c.pedalMode       = -1;
-        c.apAutoChill     = false;
-        c.brakeStrobeMode = 0;
-        saveNeeded        = true;
-        pushHeat          = true;
-      }
+    AppConfig next=readConfig();
+    const char* error=applySetting(next,key.c_str(),value.c_str());
+    if (error) return reply(400,error);
+    if (key=="assist" && !next.assist) {
+      RuntimeLock lock;
+      gConfig.cfg.assist=false;
+      gFeatures.cancelDriving();
     }
-
-    if (has("bPre")) {
-      c.battPreheat = (val("bPre") != 0);
-      pushHeat      = true;
+    if (!gConfig.save(next)) return reply(503,"保存失败，请检查设备存储并重新读取状态");
+    {
+      RuntimeLock lock;
+      // A timeout or bus fault may have ended a session during the NVS write.
+      auto& live=gConfig.cfg;
+      if (key=="assist" || key=="brkMode" || key=="nag" || key=="blinker" ||
+          key=="contAp" || key=="lane") gFeatures.cancelDriving();
+      live.assist=next.assist;
+      live.nagKiller=next.nagKiller;
+      live.autoBlinker=next.autoBlinker;
+      live.continuousAp=next.continuousAp;
+      live.apTierMode=next.apTierMode;
+      live.tlsscHighwayBlock=next.tlsscHighwayBlock;
+      live.tlsscNoaBlock=next.tlsscNoaBlock;
+      live.dmsSuppress=next.dmsSuppress;
+      live.fsdViz=next.fsdViz;
+      live.fsdVizPauseOnAp=next.fsdVizPauseOnAp;
+      live.fastBootRestore=next.fastBootRestore;
+      live.pedalMode=next.pedalMode;
+      live.apAutoChill=next.apAutoChill;
+      live.brakeStrobeMode=next.brakeStrobeMode;
+      live.battTargetC=next.battTargetC;
+      live.summon85m=next.summon85m;
+      gState.expire(millis());
+      gFeatures.battPreheat.tick(millis());
     }
-    if (has("bTgt")) {
-      c.battTargetC = constrain(val("bTgt"), 25, 45);
-      saveNeeded    = true;
-    }
-    if (has("pedal")) {
-      c.pedalMode = constrain(val("pedal"), -1, 2);
-      saveNeeded  = true;
-    }
-    if (has("apChill")) {
-      c.apAutoChill = (val("apChill") != 0);
-      saveNeeded    = true;
-    }
-    if (has("brkMode")) {
-      c.brakeStrobeMode = constrain(val("brkMode"), 0, 2);
-      saveNeeded        = true;
-    }
-
-    if (saveNeeded) gConfig.save();
-    if (pushAp)     gFeatures.apUnlock.pushImmediate();
-    if (pushHeat)   gFeatures.cabinHeat.pushImmediate();
-
-    _srv.send(200, "application/json; charset=utf-8", "{\"ok\":true}");
+    reply(200,"");
   }
 
   void handleServiceMode() {
+    if (_srv.args()) return reply(400,"请求参数无效");
     String err;
-    if (gFeatures.driveAux.triggerServiceMode(err)) {
-      _srv.send(200, "application/json; charset=utf-8", "{\"ok\":true,\"msg\":\"已发送服务模式请求，请查看车机屏幕提示\"}");
-    } else {
-      String resp = "{\"ok\":false,\"msg\":";
-      appendEscapedJson(resp, err.c_str());
-      resp += '}';
-      _srv.send(200, "application/json; charset=utf-8", resp);
+    bool ok=false;
+    {
+      RuntimeLock lock;
+      gState.expire(millis());
+      if (!gCan.bodyReady() || !gState.isPark()) err="需要本次连接的有效 P 挡、零车速和车身总线";
+      else ok=gFeatures.driveAux.triggerServiceMode(err);
     }
+    reply(ok ? 200 : 409, ok ? "已提交请求，请在车机确认结果" : err.c_str());
+  }
+
+  void pauseRequests() {
+    RuntimeLock lock;
+    maintenance=true;
+    gCan.invalidate();
+  }
+  void resumeMonitoring() {
+    RuntimeLock lock;
+    gCan.invalidate();
+    maintenance=false;
   }
 
   void handleSystem() {
-    AppConfig& c    = gConfig.cfg;
-    bool needReboot = false;
-
+    if (maintenance || !_srv.args()) return reply(409,"设备忙或缺少参数");
     if (_srv.hasArg("action")) {
-      String act = _srv.arg("action");
-      if (act == "reset") {
-        gConfig.factoryReset();
-        _srv.send(200, "application/json; charset=utf-8", "{\"ok\":true,\"reboot\":true}");
-        scheduleReboot(500);
-        return;
+      String action=_srv.arg("action");
+      if (_srv.args()!=1 || (action!="reset" && action!="reboot"))
+        return reply(400,"不支持的系统操作");
+      pauseRequests();
+      if (action=="reset" && !gConfig.factoryReset()) {
+        resumeMonitoring();
+        return reply(503,"清除失败，未重启");
       }
-      if (act == "reboot") {
-        _srv.send(200, "application/json; charset=utf-8", "{\"ok\":true,\"reboot\":true}");
-        scheduleReboot(400);
-        return;
-      }
-      if (act == "save_snap") {
-        gConfig.saveSnapshotIfChanged(gState.exportSnapshot());
-        _srv.send(200, "application/json; charset=utf-8", "{\"ok\":true,\"reboot\":false}");
-        return;
-      }
+      return reply(200,"设备正在重启",true);
     }
+    AppConfig next=readConfig();
+    for (int i=0;i<_srv.args();++i) {
+      String key=_srv.argName(i), val=_srv.arg(i);
+      for (int k=0;k<i;++k)
+        if (key==_srv.argName(k)) return reply(400,"参数重复");
+      int n;
+      if (key=="profile" && parseNumber(val.c_str(),0,PROFILE_COUNT-1,n)) {
+        next.profile=n;
+        next.modelConfirmed=true;
+        next.assist=false;
+        next.stopRequests();
+      } else if (key=="skin" && parseNumber(val.c_str(),0,3,n)) {
+        next.carSkin=n;
+      } else if (key=="wfHide" && parseNumber(val.c_str(),0,1,n)) {
+        next.wifiHidden=n;
+      } else if (key=="ssid" && val.length()>0 && val.length()<=32) {
+        strlcpy(next.wifiSsid,val.c_str(),sizeof(next.wifiSsid));
+      } else if (key=="pass" && val.length()>=8 && val.length()<=32 && val!="12345678") {
+        memset(next.wifiPass,0,sizeof(next.wifiPass));
+        strlcpy(next.wifiPass,val.c_str(),sizeof(next.wifiPass));
+        next.initialPassword=false;
+      } else if (key.length()==3 && (key[0]=='t'||key[0]=='r') && key[1]=='x' &&
+                 key[2]>='0' && key[2]<='2' && parseNumber(val.c_str(),0,54,n)) {
+        (key[0]=='t' ? next.canTx : next.canRx)[key[2]-'0']=n;
+        next.assist=false;
+      } else return reply(400,"参数错误，密码不能使用旧默认值");
+    }
+    if (!ConfigStore::valid(next)) return reply(400,"请检查引脚重复、保留引脚、网络与车型配置");
+    if (_srv.args()==1 && _srv.hasArg("skin")) {
+      if (!gConfig.save(next)) return reply(503,"外观保存失败");
+      {
+        RuntimeLock lock;
+        gConfig.cfg.carSkin=next.carSkin;
+      }
+      return reply(200,"");
+    }
+    pauseRequests();
+    if (!gConfig.save(next)) {
+      resumeMonitoring();
+      return reply(503,"保存失败，已保留当前配置");
+    }
+    // Pin assignments and bus roles become effective only in the next session.
+    reply(200,"已保存，网关重启中",true);
+  }
 
-    if (_srv.hasArg("profile")) {
-      c.profile        = constrain(_srv.arg("profile").toInt(), 0, PROFILE_COUNT - 1);
-      c.modelConfirmed = true;
+  void stopUpload(const char* msg) {
+    _otaErr=msg;
+    if (_uploadOpen) {
+      Update.abort();
+      resumeMonitoring();
     }
-    if (_srv.hasArg("skin")) {
-      c.carSkin = constrain(_srv.arg("skin").toInt(), 0, 3);
-    }
-
-    for (int i = 0; i < 3; ++i) {
-      char ktx[5], krx[5];
-      snprintf(ktx, sizeof(ktx), "tx%d", i);
-      snprintf(krx, sizeof(krx), "rx%d", i);
-      if (_srv.hasArg(ktx)) {
-        int8_t p = constrain(_srv.arg(ktx).toInt(), 0, 54);
-        if (p != c.canTx[i]) { c.canTx[i] = p; needReboot = true; }
-      }
-      if (_srv.hasArg(krx)) {
-        int8_t p = constrain(_srv.arg(krx).toInt(), 0, 54);
-        if (p != c.canRx[i]) { c.canRx[i] = p; needReboot = true; }
-      }
-    }
-
-    if (_srv.hasArg("ssid")) {
-      String s = _srv.arg("ssid");
-      s.trim();
-      if (s.length() >= 1 && s.length() <= 32 && s != c.wifiSsid) {
-        strlcpy(c.wifiSsid, s.c_str(), sizeof(c.wifiSsid));
-        needReboot = true;
-      }
-    }
-    if (_srv.hasArg("pass")) {
-      String p = _srv.arg("pass");
-      if (p.length() >= 8 && p.length() <= 32 && p != c.wifiPass) {
-        strlcpy(c.wifiPass, p.c_str(), sizeof(c.wifiPass));
-        needReboot = true;
-      }
-    }
-    if (_srv.hasArg("wfHide")) {
-      bool hid = (_srv.arg("wfHide").toInt() != 0);
-      if (hid != c.wifiHidden) {
-        c.wifiHidden = hid;
-        needReboot   = true;
-      }
-    }
-
-    gConfig.save();
-    String resp = String("{\"ok\":true,\"reboot\":") + (needReboot ? "true" : "false") + "}";
-    _srv.send(200, "application/json; charset=utf-8", resp);
-    if (needReboot) scheduleReboot(600);
+    _uploadOpen=false;
+    _fileComplete=false;
   }
 
   void handleOtaChunk() {
-    HTTPUpload& up = _srv.upload();
-    if (up.status == UPLOAD_FILE_START) {
-      _otaOk  = false;
-      _otaErr = "";
-      if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
-        _otaErr = Update.errorString();
-      }
-    } else if (up.status == UPLOAD_FILE_WRITE) {
-      if (_otaErr.length() == 0) {
-        if (Update.write(up.buf, up.currentSize) != up.currentSize) {
-          _otaErr = Update.errorString();
+    if (!_srv.hasUpload()) return;
+    auto& up=_srv.upload();
+    _lastUploadMs=millis();
+    if (up.status==UPLOAD_FILE_START) {
+      if (!isPageRequest(false)) return stopUpload("请求已拒绝");
+      if (_uploadOpen || maintenance) return stopUpload("请一次上传一个固件");
+      _otaErr="";
+      _received=0;
+      if (up.name!="firmware" || !up.filename.endsWith(".OTA.bin"))
+        return stopUpload("请选择对应板卡的 .OTA.bin 文件");
+#ifdef P4_BUILD_VARIANT
+      _namePos=_targetPos=0;
+      if (!up.filename.endsWith("-" P4_BUILD_VARIANT ".OTA.bin"))
+        return stopUpload("固件名称与当前板卡不匹配");
+#endif
+      pauseRequests();
+      _uploadOpen=true;
+      _fileComplete=false;
+      if (!Update.begin(UPDATE_SIZE_UNKNOWN)) stopUpload("无法启动更新");
+    } else if (_uploadOpen) {
+      if (up.status==UPLOAD_FILE_ABORTED) return stopUpload("上传已中断");
+      if (up.status==UPLOAD_FILE_WRITE) {
+#ifdef P4_BUILD_VARIANT
+        scanTag(projectTag,_namePos,up.buf,up.currentSize);
+        scanTag(boardTag,_targetPos,up.buf,up.currentSize);
+#endif
+        if (_fileComplete || up.currentSize>appCapacity-_received)
+          return stopUpload("固件大小超出应用分区");
+        size_t skip=0;
+        if (_received<sizeof(_otaHeader)) {
+          const size_t need=sizeof(_otaHeader)-_received;
+          skip=up.currentSize<need ? up.currentSize : need;
+          memcpy(_otaHeader+_received,up.buf,skip);
+          _received+=skip;
+          if (_received<sizeof(_otaHeader)) return;
+          if (_otaHeader[0]!=0xe9 || !_otaHeader[1] || _otaHeader[1]>16 ||
+              _otaHeader[12]!=0x12 || _otaHeader[13]!=0 || _otaHeader[23]!=1)
+            return stopUpload("不是有效的 ESP32-P4 应用镜像");
+          if (Update.write(_otaHeader,sizeof(_otaHeader))!=sizeof(_otaHeader))
+            return stopUpload("固件写入失败");
         }
+        const size_t body=up.currentSize-skip;
+        if (body && Update.write(up.buf+skip,body)!=body) return stopUpload("固件写入失败");
+        _received+=body;
       }
-    } else if (up.status == UPLOAD_FILE_END) {
-      if (_otaErr.length() == 0) {
-        if (Update.end(true)) {
-          _otaOk = true;
-        } else {
-          _otaErr = Update.errorString();
-        }
+      if (up.status==UPLOAD_FILE_END) {
+        if (_received<64 || up.totalSize!=_received) return stopUpload("固件长度不符");
+        _fileComplete=true;
       }
     }
   }
 
   void handleOtaDone() {
-    if (_otaOk) {
-      bool resetAll = (_srv.hasArg("wipe") && _srv.arg("wipe") == "1");
-      if (resetAll) {
-        gConfig.factoryReset();
-      } else {
-        // Default OTA behavior: clear cached CAN snapshot/runtime artifacts, preserve Wi-Fi & user settings
-        gConfig.clearSnapshot();
-      }
-      _srv.send(200, "application/json; charset=utf-8",
-                resetAll ? "{\"ok\":true,\"msg\":\"升级成功并已恢复默认设置，正在重启...\"}"
-                         : "{\"ok\":true,\"msg\":\"升级成功（已清理报文镜像并保留网络配置），正在重启...\"}");
-      scheduleReboot(700);
-    } else {
-      String resp = "{\"ok\":false,\"msg\":";
-      appendEscapedJson(resp, _otaErr.length() ? _otaErr.c_str() : "OTA 写入失败");
-      resp += '}';
-      _srv.send(200, "application/json; charset=utf-8", resp);
+    if (!isPageRequest()) return stopUpload("请求已拒绝");
+    if (!_uploadOpen || !_fileComplete) {
+      if (_uploadOpen) stopUpload("固件不完整");
+      return reply(400,_otaErr.length() ? _otaErr.c_str() : "未接收到固件");
     }
-  }
-
-  void scheduleReboot(uint32_t delayMs) {
-    _pendingReboot = true;
-    _rebootAtMs    = millis() + delayMs;
+#ifdef P4_BUILD_VARIANT
+    if (_namePos!=sizeof(projectTag) || _targetPos!=sizeof(boardTag)) {
+      stopUpload("固件缺少匹配的项目或板型标记，未重启");
+      return reply(400,_otaErr.c_str());
+    }
+#endif
+    if (!Update.end(true)) {
+      stopUpload("固件校验失败，未重启");
+      return reply(400,_otaErr.c_str());
+    }
+    _uploadOpen=false;
+    _fileComplete=false;
+    if (_srv.arg("wipe")=="1" && !gConfig.factoryReset())
+      return reply(500,"升级已写入，但清除设置失败，设备将重启",true);
+    reply(200,"固件已写入，重启后请核对版本",true);
   }
 };
 

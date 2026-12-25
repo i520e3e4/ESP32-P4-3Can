@@ -10,12 +10,17 @@ class ModNagKiller {
 public:
   uint32_t pulseCount = 0;
 
+  void cancel() {
+    _pulsing = false;
+  }
+
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
     if (id != 0x370 || dlc != 8 || role == BUS_BODY) return;
-    if (!gConfig.cfg.nagKiller || !_pulsing) return;
+    if (!gConfig.cfg.driveEnabled() || !gConfig.cfg.nagKiller || !_pulsing) return;
 
-    // Abort immediately if AP turned off, car stopped, or driver applies steering torque
-    if (!gState.isApActive() || gState.speedKph < 0.5f || fabsf(gState.driverTorqueNm) > 1.25f) {
+    // Abort immediately if AP turned off, speed/torque unknown, car stopped, or driver steers
+    if (!gState.isApActive() || !gState.speedValid || gState.speedKph < 0.5f ||
+        !gState.torqueValid || fabsf(gState.driverTorqueNm) > 1.25f) {
       _pulsing = false;
       return;
     }
@@ -46,7 +51,8 @@ public:
   }
 
   void tick(uint32_t nowMs) {
-    if (!gConfig.cfg.nagKiller || !gState.isApActive() || gState.speedKph < 0.5f) {
+    if (!gConfig.cfg.driveEnabled() || !gConfig.cfg.nagKiller || !gState.isApActive() ||
+        !gState.speedValid || gState.speedKph < 0.5f || !gState.torqueValid) {
       _pulsing = false;
       return;
     }

@@ -4,165 +4,205 @@
 #include "board_config.h"
 #include "config_store.h"
 #include "vehicle_state.h"
+#include "runtime.h"
 
-typedef void (*CanRxHookFn)(BusRole role, uint32_t id, const uint8_t* data, uint8_t dlc, uint32_t nowMs);
+typedef void (*CanRxHookFn)(BusRole, uint32_t, const uint8_t*, uint8_t, uint32_t);
+typedef void (*CanResetHookFn)();
 
 class TwaiBusManager {
 public:
-  bool begin(CanRxHookFn hook) {
+  bool begin(CanRxHookFn hook, CanResetHookFn reset) {
+    const auto& c = gConfig.cfg;
+    if (!gConfig.ready || !c.modelConfirmed || !ConfigStore::valid(c)) return false;
+    _profile = c.profile;
     _rxHook = hook;
-    _txMux  = xSemaphoreCreateMutex();
-    bool anyOk = false;
-
-    for (uint8_t port = 0; port < BUS_COUNT; ++port) {
-      int8_t txPin = gConfig.cfg.canTx[port];
-      int8_t rxPin = gConfig.cfg.canRx[port];
-      BusRole role = physPortToRole(gConfig.cfg.profile, port);
-
-      twai_general_config_t g_cfg = TWAI_GENERAL_CONFIG_DEFAULT(
-          static_cast<gpio_num_t>(txPin),
-          static_cast<gpio_num_t>(rxPin),
+    _reset = reset;
+    _ready = true;
+    for (uint8_t port=0; port<BUS_COUNT; ++port) {
+      BusRole role = physPortToRole(_profile, port);
+      twai_general_config_t gen = TWAI_GENERAL_CONFIG_DEFAULT(
+          static_cast<gpio_num_t>(c.canTx[port]), static_cast<gpio_num_t>(c.canRx[port]),
           TWAI_MODE_NORMAL);
-      g_cfg.controller_id = port;
-      g_cfg.tx_queue_len  = 32;
-      g_cfg.rx_queue_len  = 64;
-
-      twai_timing_config_t t_cfg = TWAI_TIMING_CONFIG_500KBITS();
-      twai_filter_config_t f_cfg = TWAI_FILTER_CONFIG_ACCEPT_ALL();
-
-      if (twai_driver_install_v2(&g_cfg, &t_cfg, &f_cfg, &_handles[port]) == ESP_OK) {
-        if (twai_start_v2(_handles[port]) == ESP_OK) {
-          _installed[port] = true;
-          gState.bus[role].driverInstalled = true;
-          anyOk = true;
-        }
+      gen.controller_id = port;
+      gen.tx_queue_len = 0;  // No backlog across a settings change.
+      gen.rx_queue_len = 64;
+      twai_timing_config_t timing = TWAI_TIMING_CONFIG_500KBITS();
+      twai_filter_config_t filter = TWAI_FILTER_CONFIG_ACCEPT_ALL();
+      if (twai_driver_install_v2(&gen,&timing,&filter,&_handles[port]) == ESP_OK &&
+          twai_start_v2(_handles[port]) == ESP_OK) {
+        _installed[port] = true;
+        gState.bus[role].driverInstalled = true;
+      } else {
+        _ready = false;
       }
     }
-    return anyOk;
+    return _ready;
   }
 
-  // Poll all 3 TWAI controllers for incoming frames
+  bool canRequestHeat() const { return bodyReady(); }
+
+  bool roleReady(BusRole role) const {
+    if (role >= BUS_COUNT || !_ready || maintenance || !gConfig.ready ||
+        !gConfig.cfg.modelConfirmed || gConfig.cfg.profile != _profile) return false;
+    for (const auto& status : gState.bus) if (status.busOff) return false;
+    return gState.isRoleFresh(role, millis());
+  }
+
+  bool bodyReady() const { return roleReady(BUS_BODY); }
+
+  void invalidate() {
+    _current = nullptr;
+    for (auto& e : _echo) e = {};
+    _seenMask = 0;
+    gConfig.cfg.stopRequests();
+    gState.invalidate();
+    if (_reset) _reset();
+  }
+
   void pollRx() {
-    twai_message_t msg;
-    uint32_t nowMs = millis();
-
-    for (uint8_t port = 0; port < BUS_COUNT; ++port) {
+    // Invalidate before the first new frame, including after a long task stall.
+    const uint32_t now = millis();
+    for (uint8_t r=0; r<BUS_COUNT; ++r) {
+      if ((_seenMask & (1u << r)) && !gState.isRoleFresh(static_cast<BusRole>(r),now)) {
+        invalidate();
+        break;
+      }
+    }
+    gState.expire(now);
+    for (uint8_t port=0; port<BUS_COUNT; ++port) {
       if (!_installed[port]) continue;
-      BusRole role = physPortToRole(gConfig.cfg.profile, port);
-
-      // Drain up to 24 frames per controller per pass to avoid starvation
-      for (uint8_t n = 0; n < 24; ++n) {
-        if (twai_receive_v2(_handles[port], &msg, 0) != ESP_OK) break;
-        if (msg.extd || msg.rtr || msg.data_length_code > 8) continue;
-
-        // Filter out any self-echoed frame within 25 ms so our own TX never keeps a sleeping bus awake
-        if (isRecentSelfTx(port, msg.identifier, msg.data, msg.data_length_code, nowMs)) {
-          continue;
-        }
-
-        gState.onStockFrame(role, msg.identifier, msg.data, msg.data_length_code, nowMs);
+      const BusRole role = physPortToRole(_profile, port);
+      twai_message_t msg;
+      for (int n=0; n<24; ++n) {
+        if (twai_receive_v2(_handles[port], &msg, 0)!=ESP_OK) break;
+        if (maintenance || gState.bus[role].busOff || msg.extd || msg.rtr ||
+            msg.identifier > 0x7ff || !msg.data_length_code || msg.data_length_code>8) continue;
+        const uint32_t ms = millis();
+        if (isEcho(role, msg, ms)) continue;
+        _seenMask |= 1u << role;
+        gState.onStockFrame(role,msg.identifier,msg.data,msg.data_length_code,ms);
         if (_rxHook) {
-          _rxHook(role, msg.identifier, msg.data, msg.data_length_code, nowMs);
+          _current = role==BUS_BODY && msg.data_length_code==8 ? &msg : nullptr;
+          _rxHook(role,msg.identifier,msg.data,msg.data_length_code,ms);
+          _current = nullptr;
         }
       }
     }
   }
 
-  // Safe CAN transmit gated by 3-second real-vehicle-frame freshness rule
   bool sendFrame(BusRole role, uint32_t id, const uint8_t* data, uint8_t dlc) {
-    if (dlc > 8) return false;
-    uint32_t nowMs = millis();
-
-    // MANDATORY SAFETY GATE: zero transmission if no genuine vehicle frame arrived in last 3 seconds
-    if (!gState.isRoleFresh(role, nowMs)) {
-      gState.bus[role].silentBlocked++;
+    if (!data || !dlc || dlc > 8 || !roleReady(role)) return false;
+    const auto& c = gConfig.cfg;
+    if (role == BUS_BODY) {
+      if (id == 0x339) {
+        if (dlc != 8 || !gState.isPark()) return false;
+      } else {
+        if (!c.driveEnabled()) return false;
+        if (id == 0x334) {
+          if (dlc != 8 || !_current || _current->identifier != id || !gState.pedalValid ||
+              (!c.apAutoChill && c.pedalMode < 0)) return false;
+        } else if (id == 0x3E9) {
+          if (dlc != 8 || !_current || _current->identifier != id || !c.brakeStrobeMode ||
+              !gState.gearValid || gState.gear != 4 || !gState.speedValid || !gState.brakeValid) return false;
+        } else if (id == 0x249) {
+          if (dlc != 4) return false;
+        } else if (id == 0x229) {
+          if (dlc != 3) return false;
+        } else if (id == 0x3C2) {
+          if (dlc != 8) return false;
+        } else return false;
+      }
+      return sendRoleFrame(BUS_BODY, id, data, dlc);
+    }
+    if (!c.driveEnabled()) return false;
+    if (role == BUS_CHASSIS) {
+      if (id == 0x331 && dlc >= 6 && dlc <= 8) return sendRoleFrame(BUS_CHASSIS, id, data, dlc);
+      if ((id == 0x3FD || id == 0x370) && dlc == 8) return sendRoleFrame(BUS_CHASSIS, id, data, dlc);
       return false;
     }
-
-    uint8_t port = roleToPhysPort(gConfig.cfg.profile, role);
-    if (port >= BUS_COUNT || !_installed[port] || gState.bus[role].busOff) {
+    if (role == BUS_PARTY) {
+      if (id == 0x370 && dlc == 8) return sendRoleFrame(BUS_PARTY, id, data, dlc);
       return false;
     }
-
-    twai_message_t msg = {};
-    msg.identifier       = id;
-    msg.data_length_code = dlc;
-    memcpy(msg.data, data, dlc);
-
-    bool ok = false;
-    if (xSemaphoreTake(_txMux, pdMS_TO_TICKS(5)) == pdTRUE) {
-      recordSelfTx(port, id, data, dlc, nowMs);
-      ok = (twai_transmit_v2(_handles[port], &msg, pdMS_TO_TICKS(2)) == ESP_OK);
-      xSemaphoreGive(_txMux);
-    }
-
-    if (ok) {
-      gState.bus[role].txFrames++;
-    }
-    return ok;
+    return false;
   }
 
-  // Periodic Bus-Off health check and automatic recovery
+  // Only the current BODY comfort input can be answered.
+  bool requestHeat(uint32_t id, const uint8_t (&data)[8]) {
+    if (!canRequestHeat() || !_current || _current->identifier != id ||
+        !allowedChange(id, _current->data, data)) {
+      ++gState.bus[BUS_BODY].silentBlocked;
+      return false;
+    }
+    return sendRoleFrame(BUS_BODY, id, data, 8);
+  }
+
+private:
+  bool sendRoleFrame(BusRole role, uint32_t id, const uint8_t* data, uint8_t dlc) {
+    if (role == BUS_BODY) _current = nullptr;
+    twai_message_t msg = {};
+    msg.identifier = id;
+    msg.data_length_code = dlc;
+    msg.ss = 1;
+    memcpy(msg.data, data, dlc);
+    const uint8_t port = roleToPhysPort(_profile, role);
+    if (twai_transmit_v2(_handles[port], &msg, 0) != ESP_OK) return false;
+    auto& echo = _echo[role].slots[_echo[role].index++ % 12];
+    echo.id = id;
+    echo.dlc = dlc;
+    echo.ms = millis();
+    memcpy(echo.data, data, dlc);
+    ++gState.bus[role].txFrames;
+    return true;
+  }
+
+public:
   void checkBusHealth(uint32_t nowMs) {
-    if (nowMs - _lastHealthMs < 500) return;
-    _lastHealthMs = nowMs;
-
-    for (uint8_t port = 0; port < BUS_COUNT; ++port) {
-      BusRole role = physPortToRole(gConfig.cfg.profile, port);
-      gState.bus[role].driverInstalled = _installed[port];
+    if (nowMs-_lastHealthMs<250) return;
+    _lastHealthMs=nowMs;
+    for (uint8_t port=0; port<BUS_COUNT; ++port) {
       if (!_installed[port]) continue;
-
-      twai_status_info_t st;
-      if (twai_get_status_info_v2(_handles[port], &st) == ESP_OK) {
-        if (st.state == TWAI_STATE_BUS_OFF) {
-          gState.bus[role].busOff = true;
-          twai_initiate_recovery_v2(_handles[port]);
-        } else if (st.state == TWAI_STATE_STOPPED) {
-          twai_start_v2(_handles[port]);
-          gState.bus[role].busOff = false;
-        } else if (st.state == TWAI_STATE_RUNNING) {
-          gState.bus[role].busOff = false;
-        }
-      }
+      auto& status = gState.bus[physPortToRole(_profile,port)];
+      twai_status_info_t st{};
+      const bool ok = twai_get_status_info_v2(_handles[port],&st)==ESP_OK;
+      const bool fault = !ok || st.state!=TWAI_STATE_RUNNING;
+      if (status.busOff!=fault) invalidate();
+      status.busOff = fault;
+      if (!ok) continue;
+      if (st.state==TWAI_STATE_BUS_OFF) twai_initiate_recovery_v2(_handles[port]);
+      if (st.state==TWAI_STATE_STOPPED) twai_start_v2(_handles[port]);
     }
   }
 
 private:
-  struct SelfTxSlot {
-    uint32_t id   = 0;
-    uint8_t  dlc  = 0;
-    uint8_t  d[8] = {0};
-    uint32_t ms   = 0;
-  };
-
-  static constexpr uint8_t ECHO_RING_SIZE = 12;
-
-  twai_handle_t     _handles[BUS_COUNT]   = {nullptr, nullptr, nullptr};
-  bool              _installed[BUS_COUNT] = {false, false, false};
-  SelfTxSlot        _echo[BUS_COUNT][ECHO_RING_SIZE];
-  uint8_t           _echoIdx[BUS_COUNT]   = {0, 0, 0};
-  SemaphoreHandle_t _txMux                = nullptr;
-  CanRxHookFn       _rxHook               = nullptr;
-  uint32_t          _lastHealthMs         = 0;
-
-  void recordSelfTx(uint8_t port, uint32_t id, const uint8_t* data, uint8_t dlc, uint32_t nowMs) {
-    SelfTxSlot& s = _echo[port][_echoIdx[port]];
-    s.id  = id;
-    s.dlc = dlc;
-    memcpy(s.d, data, dlc);
-    s.ms  = nowMs;
-    _echoIdx[port] = (_echoIdx[port] + 1) % ECHO_RING_SIZE;
+  static bool allowedChange(uint32_t id,const uint8_t* in,const uint8_t* out) {
+    uint8_t mask[8]={};
+    if (id==0x294 && gConfig.cfg.heatOverride) mask[1]=0x0e;
+    else if (id==0x273 && gConfig.cfg.heatOverride) { mask[5]=0xfc; mask[6]=0x0f; }
+    else if (id==0x3b3 && gConfig.cfg.battPreheat) mask[2]=0x80;
+    else return false;
+    for (int i=0;i<8;++i) if ((in[i]^out[i]) & ~mask[i]) return false;
+    return memcmp(in,out,8)!=0;
   }
 
-  bool isRecentSelfTx(uint8_t port, uint32_t id, const uint8_t* data, uint8_t dlc, uint32_t nowMs) const {
-    for (uint8_t i = 0; i < ECHO_RING_SIZE; ++i) {
-      const SelfTxSlot& s = _echo[port][i];
-      if (s.ms != 0 && (nowMs - s.ms) <= 25 && s.id == id && s.dlc == dlc) {
-        if (memcmp(s.d, data, dlc) == 0) return true;
-      }
-    }
+  struct Echo {
+    struct Item { uint32_t id, ms; uint8_t dlc; uint8_t data[8]; } slots[12];
+    uint8_t index;
+  } _echo[BUS_COUNT]{};
+  bool isEcho(BusRole role, const twai_message_t& msg, uint32_t ms) const {
+    for (const auto& slot : _echo[role].slots)
+      if (slot.id && slot.id == msg.identifier && slot.dlc == msg.data_length_code &&
+          ms - slot.ms <= 25 && !memcmp(slot.data, msg.data, slot.dlc)) return true;
     return false;
   }
+  twai_handle_t _handles[BUS_COUNT]={};
+  bool _installed[BUS_COUNT]={};
+  bool _ready=false;
+  uint8_t _profile=PROFILE_LEGACY_3Y, _seenMask=0;
+  uint32_t _lastHealthMs=0;
+  const twai_message_t* _current=nullptr;
+  CanRxHookFn _rxHook=nullptr;
+  CanResetHookFn _reset=nullptr;
 };
 
 extern TwaiBusManager gCan;

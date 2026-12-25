@@ -14,6 +14,7 @@ public:
 
   // Compute effective target pedal map (-1 = Stock, 0 = Chill, 1 = Standard/Sport, 2 = Performance)
   int8_t effectivePedalTarget() const {
+    if (!gConfig.cfg.driveEnabled() || maintenance) return -1;
     if (gConfig.cfg.apAutoChill && gState.isApActive()) {
       return 0; // Auto-Chill while AP active
     }
@@ -21,11 +22,12 @@ public:
   }
 
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
+    if (!gConfig.cfg.driveEnabled() || maintenance || role!=BUS_BODY) return;
     // 1. UI_powertrainControl (0x334, 8B) - Pedal Map & AP Auto-Chill
-    if (id == 0x334 && dlc == 8 && (role == BUS_BODY || role == BUS_CHASSIS)) {
+    if (id == 0x334 && dlc == 8 && gState.pedalValid) {
       int8_t target = effectivePedalTarget();
       if (target >= 0 && target <= 2) {
-        uint8_t curMap = CanCodec::getBitsLE(d, 5, 2);
+        uint8_t curMap = CanCodec::getBitsLE(d, dlc, 5, 2);
         if (curMap != static_cast<uint8_t>(target)) {
           uint8_t out[8];
           memcpy(out, d, 8);
@@ -43,7 +45,7 @@ public:
 
     // 2. DAS_bodyControls (0x3E9, 8B) - Dynamic Emergency Brake Light Strobe
     if (id == 0x3E9 && dlc == 8 && role == BUS_BODY) {
-      if (_strobeActive && nowMs <= _strobeUntilMs) {
+      if (gConfig.cfg.brakeStrobeMode && _strobeActive && int32_t(_strobeUntilMs-nowMs)>0) {
         uint8_t out[8];
         memcpy(out, d, 8);
         // Bit 22: DAS_dynamicBrakeLightRequest = 1
@@ -59,6 +61,11 @@ public:
   }
 
   void tick(uint32_t nowMs) {
+    if (!gConfig.cfg.driveEnabled() || !gConfig.cfg.brakeStrobeMode || maintenance ||
+        !gState.gearValid || gState.gear!=4 || !gState.speedValid || !gState.brakeValid) {
+      _strobeActive=false;
+      return;
+    }
     // Evaluate Dynamic Emergency Brake Strobe trigger
     if (gConfig.cfg.brakeStrobeMode > 0 && gState.speedKph >= 35.0f && gState.brakeApplied) {
       bool hardDecel = (gConfig.cfg.brakeStrobeMode == 1)
@@ -69,7 +76,7 @@ public:
         _strobeUntilMs = nowMs + 1200;
       }
     }
-    if (_strobeActive && (nowMs > _strobeUntilMs || gState.speedKph < 8.0f)) {
+    if (_strobeActive && (int32_t(nowMs-_strobeUntilMs)>=0 || gState.speedKph < 8.0f)) {
       _strobeActive = false;
     }
 
@@ -78,7 +85,7 @@ public:
   }
 
   bool triggerServiceMode(String& errMsg) {
-    if (!gState.isPark()) {
+    if (maintenance || !gConfig.cfg.modelConfirmed || !gState.isPark()) {
       errMsg = "安全限制：仅在 P 挡驻车静止时允许进入服务模式";
       return false;
     }
