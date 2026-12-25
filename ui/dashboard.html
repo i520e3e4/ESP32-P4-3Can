@@ -859,8 +859,8 @@ button:disabled { cursor: default; }
           <svg viewBox="0 0 24 24"><path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/><path d="M7.5 7.5a6.4 6.4 0 0 1 9 0M4.5 4.5a10.6 10.6 0 0 1 15 0"/><path d="M7.5 16.5a6.4 6.4 0 0 0 9 0"/></svg>
         </div>
         <div class="m-body">
-          <div class="m-title">召唤与普通 AP</div>
-          <div class="m-sub" id="subSummon">原车配置 · 连接状态</div>
+          <div class="m-title">召唤</div>
+          <div class="m-sub" id="subSummon">远距召唤开关</div>
         </div>
         <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
       </div>
@@ -976,7 +976,7 @@ button:disabled { cursor: default; }
         </div>
       </div>
 
-      <div class="sec-label">红绿灯、召唤与座舱渲染</div>
+      <div class="sec-label">红绿灯与座舱渲染</div>
       <div class="list-card">
         <div id="rowTlssc" class="ctrl-row">
           <div>
@@ -1019,13 +1019,6 @@ button:disabled { cursor: default; }
             <div class="c-desc">激活期间或 AP 状态未知时暂停扩展渲染标志位，避免冲突</div>
           </div>
           <button id="swVizPause" class="tswitch" role="switch" aria-label="激活期间自动避让" onclick="toggleVizPause()"></button>
-        </div>
-        <div id="rowSum85" class="ctrl-row">
-          <div>
-            <div class="c-title">±85m 远距召唤 (纯 0x3FD R79)</div>
-            <div class="c-desc">仅清除 0x3FD 欧标 R79 距离位，不改写国家/地图码，避免影响国内近距召唤</div>
-          </div>
-          <button id="swSum85" class="tswitch" role="switch" aria-label="远距召唤" onclick="toggleDriveBool('sum85', '远距召唤 R79')"></button>
         </div>
       </div>
 
@@ -1269,18 +1262,18 @@ button:disabled { cursor: default; }
   <div class="sub-inner">
     <div class="sub-nav">
       <button class="back-btn" aria-label="返回" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
-      <span class="sub-title">召唤与普通 AP</span><span></span>
+      <span class="sub-title">召唤</span><span></span>
     </div>
     <div class="sub-content">
-      <div class="card-block">
-        <div class="c-title">85 m 远距召唤 · 本版不可用</div>
-        <div class="c-desc">使用原车召唤范围。网关不改写国家、地图区域或辅助等级，也不能从手机端确认距离。</div>
-      </div>
-      <div class="sec-label">本次连接</div>
-      <div class="card-block">
-        <div id="stockStatus" class="c-title">等待原车状态</div>
-        <div id="stockBuses" class="c-desc">等待总线数据</div>
-        <div id="stockSource" class="c-desc"></div>
+      <div class="sec-label">远距召唤设置</div>
+      <div class="list-card">
+        <div id="rowSum85" class="ctrl-row">
+          <div>
+            <div class="c-title">±85m 远距召唤 (纯 0x3FD R79)</div>
+            <div class="c-desc">仅清除 0x3FD 欧标 R79 距离位，不改写国家/地图码（需先开启「辅助增强」总开关）</div>
+          </div>
+          <button id="swSum85" class="tswitch" role="switch" aria-label="远距召唤" onclick="toggleDriveBool('sum85', '远距召唤 R79')"></button>
+        </div>
       </div>
     </div>
   </div>
@@ -2284,11 +2277,7 @@ function render(d) {
     });
   }
   $('subSvcMode').textContent=d.serviceReady ? 'P 挡静止 · 点击确认请求' : '未就绪 · 需要有效驻车状态';
-  $('subSummon').textContent='原车范围 · '+apMode;
-  $('stockStatus').textContent=!d.apValid ? '没有有效的 AP 状态' :
-    apMode + ' · 状态值 ' + d.apRaw;
-  $('stockBuses').textContent=d.bus.map(b=>b.name+' '+(b.off?'故障':b.fresh?'在线':'无数据')).join(' · ');
-  $('stockSource').textContent='辅助增强'+(active?'已开启':'已关闭')+' · '+d.gear+' 挡 · '+speed;
+  $('subSummon').textContent=!active ? '需先开启辅助增强' : (c.sum85 ? '±85m 远距召唤已开启' : '当前使用原车召唤范围');
   $('apStatus').textContent = !d.apValid ? '未知' : (d.basicAp ? '已激活' : '未激活');
   $('noaStatus').textContent = !d.apValid ? '未知' : (c.noa ? '已激活' : '未激活');
 
