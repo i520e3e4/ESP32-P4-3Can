@@ -15,7 +15,15 @@ public:
   void cancel() {
     _reinforce3FDPending = false;
     _chassisWasFresh     = false;
+    _bootSnapFired       = false;
     _last331BurstMs      = 0;
+  }
+
+  bool takePendingSnapshot(CanSnapshotBlob& out) {
+    if (!_snapSavePending) return false;
+    out = _pendingSnap;
+    _snapSavePending = false;
+    return true;
   }
 
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
@@ -41,8 +49,28 @@ public:
 
     if (role != BUS_CHASSIS) return;
 
+    // Cold-boot fast restore: on the very first genuine CHASSIS frame after wake-up,
+    // immediately fire 0x331 (0x12) using the profile-bound, DLC-validated NVS snapshot (once).
+    if (!_bootSnapFired && !gState.f331_apTier.valid &&
+        gConfig.cfg.driveEnabled() && gConfig.hasValid331Snapshot()) {
+      _bootSnapFired = true;
+      send331Override(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U);
+      _last331BurstMs = nowMs;
+    }
+
     // 1. EAP 2+2 tier override on CHASSIS (0x331 = 0x12) — ONLY when assist (2+2) is ON
     if (id == 0x331 && dlc >= 6 && dlc <= 8) {
+      _bootSnapFired = true;
+      // Stage live stock 0x331 + real DLC + profile for lazy NVS persistence on Core 0
+      CanSnapshotBlob next = {};
+      next.magic      = SNAPSHOT_MAGIC;
+      next.f331Dlc    = dlc;
+      next.f3FD0Valid = gConfig.cfg.profile;
+      memcpy(next.f331, d, dlc);
+      if (memcmp(&next, &gConfig.savedSnap, sizeof(CanSnapshotBlob)) != 0) {
+        _pendingSnap     = next;
+        _snapSavePending = true;
+      }
       if (gConfig.cfg.driveEnabled() && d[0] != 0x12U) {
         send331Override(d, dlc, 0x12U);
         _last331BurstMs = nowMs;
@@ -97,8 +125,8 @@ public:
       }
     }
 
-    // Optional 100 ms periodic EAP 0x331 override on CHASSIS (default OFF: listen-and-follow only)
-    if (gConfig.cfg.driveEnabled() && (gConfig.cfg.apTierMode & 0x08U) &&
+    // Optional Park-only 100 ms periodic EAP 0x331 keep-alive (default OFF; D/R/N strictly follow-on-RX)
+    if (gConfig.cfg.driveEnabled() && (gConfig.cfg.apTierMode & 0x08U) && gState.isPark() &&
         gState.f331_apTier.valid && (nowMs - _last331BurstMs >= 100)) {
       _last331BurstMs = nowMs;
       send331Override(gState.f331_apTier.data, gState.f331_apTier.dlc, 0x12U);
@@ -106,11 +134,14 @@ public:
   }
 
 private:
-  bool     _chassisWasFresh     = false;
-  uint32_t _last331BurstMs      = 0;
-  bool     _reinforce3FDPending = false;
-  uint8_t  _reinforceMux        = 0;
-  uint32_t _reinforce3FDAtMs    = 0;
+  bool            _chassisWasFresh     = false;
+  bool            _bootSnapFired       = false;
+  uint32_t        _last331BurstMs      = 0;
+  bool            _reinforce3FDPending = false;
+  uint8_t         _reinforceMux        = 0;
+  uint32_t        _reinforce3FDAtMs    = 0;
+  bool            _snapSavePending     = false;
+  CanSnapshotBlob _pendingSnap         = {};
 
   void send331Override(const uint8_t* src, uint8_t dlc, uint8_t targetByte0) {
     if (!src || dlc < 6 || dlc > 8) return;

@@ -67,6 +67,16 @@ void loop() {
     Serial.printf("Setup Wi-Fi password: %s\n",gConfig.cfg.wifiPass);
     shown=true;
   }
+  // Lazy NVS persistence for live 0x331 snapshot on Core 0 (never blocks CAN task)
+  CanSnapshotBlob snap = {};
+  bool saveSnap = false;
+  if (!maintenance) {
+    RuntimeLock lock;
+    saveSnap = gFeatures.apUnlock.takePendingSnapshot(snap);
+  }
+  if (saveSnap) {
+    gConfig.saveSnapshotIfChanged(snap);
+  }
   gWeb.tick();
   delay(2);
 }

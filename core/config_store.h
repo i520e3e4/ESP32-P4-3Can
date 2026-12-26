@@ -225,8 +225,9 @@ public:
     if (cfg.brakeStrobeMode>2) cfg.brakeStrobeMode=0;
     if (cfg.wheelHeat < -1 || cfg.wheelHeat>3) cfg.wheelHeat=-1;
     for (auto& seat:cfg.seatHeat) if (seat < -1 || seat>3) seat=-1;
-    // No legacy tier, range or previous session may silently opt in on upgrade.
-    if (cfg.apTierMode>1) cfg.apTierMode=0;
+    // Preserve valid v1.1.x bit flags (tlssc=1, autoLc=4, burst331=8); clear legacy values on upgrade.
+    if (!current) cfg.apTierMode = 0;
+    else cfg.apTierMode &= 0x0DU;
     cfg.summon85m=false;
     cfg.battPreheat=false;
     cfg.heatOverride=false;
@@ -244,9 +245,14 @@ public:
     return ready;
   }
 
-  bool hasValidSnapshot() const {
+  bool hasValid331Snapshot() const {
     return savedSnap.magic == SNAPSHOT_MAGIC &&
-           (savedSnap.f331Dlc >= 6 || savedSnap.f3FD0Valid || savedSnap.f3FD1Valid);
+           savedSnap.f331Dlc >= 6 && savedSnap.f331Dlc <= 8 &&
+           savedSnap.f3FD0Valid == cfg.profile;
+  }
+
+  bool hasValidSnapshot() const {
+    return hasValid331Snapshot();
   }
 
   // Persist snapshot only when content actually differs from NVS copy (prevents flash wear)
