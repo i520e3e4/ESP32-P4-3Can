@@ -53,12 +53,6 @@ public:
     // 2. UI_autopilotControl (0x3FD) mux 0 & mux 1 follow-override
     if (id == 0x3FD && dlc == 8) {
       uint8_t mux = d[0] & 0x07U;
-      if (mux == 2 && gConfig.cfg.driveEnabled() && gConfig.cfg.summon85m && gState.f3FD_apMux1.valid) {
-        _reinforceMux        = 1;
-        _reinforce3FDAtMs    = nowMs + 150;
-        _reinforce3FDPending = true;
-        return;
-      }
       if (mux == 0 || mux == 1) {
         uint8_t out[8];
         memcpy(out, d, 8);
@@ -159,15 +153,6 @@ private:
       // Cabin Camera DMS Suppression — NO 2+2 required; ONLY while AP is actively engaged
       if (gConfig.cfg.dmsSuppress && gState.isApActive()) {
         out[5] &= static_cast<uint8_t>(~0x08U); // bit 43 = 0
-        out[7] |= 0x80U;
-        touched = true;
-      }
-
-      // Pure 0x3FD ECE R79 Summon bits (requires 2+2 assist; NO 0x238/0x7FF country rewrite)
-      if (gConfig.cfg.driveEnabled() && gConfig.cfg.summon85m) {
-        out[2] &= static_cast<uint8_t>(~0x08U); // bit 19 = 0
-        out[5] |= 0x80U;                        // bit 47 = 1
-        out[6] &= static_cast<uint8_t>(~0x80U); // bit 55 = 0
         out[7] |= 0x80U;
         touched = true;
       }

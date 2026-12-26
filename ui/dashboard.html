@@ -854,17 +854,6 @@ button:disabled { cursor: default; }
         <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
       </div>
 
-      <div class="menu-row" onclick="openView('summon')">
-        <div class="m-ico">
-          <svg viewBox="0 0 24 24"><path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/><path d="M7.5 7.5a6.4 6.4 0 0 1 9 0M4.5 4.5a10.6 10.6 0 0 1 15 0"/><path d="M7.5 16.5a6.4 6.4 0 0 0 9 0"/></svg>
-        </div>
-        <div class="m-body">
-          <div class="m-title">召唤</div>
-          <div class="m-sub" id="subSummon">远距召唤开关</div>
-        </div>
-        <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
-      </div>
-
       <div class="menu-row" onclick="askServiceMode()">
         <div class="m-ico">
           <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
@@ -953,7 +942,7 @@ button:disabled { cursor: default; }
         <div id="rowAutoLc" class="ctrl-row">
           <div>
             <div class="c-title">打灯自动变道 (基础 AP)</div>
-            <div class="c-desc">通过 0x293 允许基础 AP 状态下拨动转向灯，系统确认安全后自动完成变道（无需开启 2+2）</div>
+            <div class="c-desc">通过 0x293 允许基础 AP 状态下拨动转向灯，系统确认安全后自动完成变道</div>
           </div>
           <button id="swAutoLc" class="tswitch" role="switch" aria-label="打灯自动变道" onclick="toggleBool('autoLc', '打灯自动变道')"></button>
         </div>
@@ -974,14 +963,14 @@ button:disabled { cursor: default; }
         <div id="rowTlssc" class="ctrl-row">
           <div>
             <div class="c-title">红绿灯与停车标志识别 (TLSSC)</div>
-            <div class="c-desc">仅在普通 AP 激活时生效，进入高速公路或 NOA 时自动内置解除以防误刹（不改写 0x331，零重启）</div>
+            <div class="c-desc">仅在普通 AP 激活时生效，进入高速公路或 NOA 时自动内置解除以防误刹</div>
           </div>
           <button id="swTlssc" class="tswitch" role="switch" aria-label="红绿灯识别" onclick="toggleBool('tlssc', '红绿灯识别')"></button>
         </div>
         <div id="rowAssistChill" class="ctrl-row">
           <div>
             <div class="c-title">辅助驾驶时自动切舒适模式</div>
-            <div class="c-desc">与动力设置中的同一开关同步，无需开启 2+2。</div>
+            <div class="c-desc">与动力设置中的同一开关同步</div>
           </div>
           <button id="swAssistChill" class="tswitch" role="switch" aria-label="自动切舒适模式" aria-checked="false" onclick="toggleBool('apChill','自动切舒适模式')"></button>
         </div>
@@ -1243,27 +1232,6 @@ button:disabled { cursor: default; }
   </div>
 </section>
 
-
-<section id="view-summon" class="subview">
-  <div class="sub-inner">
-    <div class="sub-nav">
-      <button class="back-btn" aria-label="返回" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
-      <span class="sub-title">召唤</span><span></span>
-    </div>
-    <div class="sub-content">
-      <div class="sec-label">远距召唤设置</div>
-      <div class="list-card">
-        <div id="rowSum85" class="ctrl-row">
-          <div>
-            <div class="c-title">±85m 远距召唤 (纯 0x3FD R79)</div>
-            <div class="c-desc">仅清除 0x3FD 欧标 R79 距离位，不改写国家/地图码（需先开启「辅助增强」总开关）</div>
-          </div>
-          <button id="swSum85" class="tswitch" role="switch" aria-label="远距召唤" onclick="toggleDriveBool('sum85', '远距召唤 R79')"></button>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
 
 <!-- ==================== PROMOTED VIEW 1: 车型选择 ==================== -->
 <section id="view-model" class="subview">
@@ -1712,14 +1680,14 @@ let pinFormDirty  = false;
 let pendingWfHide = 0;
 
 const $ = id => document.getElementById(id);
-const driveKeys = ['blinker','fsdViz','vizPause','sum85'];
+const driveKeys = ['blinker','fsdViz','vizPause'];
 let writing = false;
 let reading = false;
 let generation = 0;
 let rebootPending = false;
 let editingTarget = false;
 const MOCK_STATE = {
-  ver: "1.1.6", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
+  ver: "1.1.7", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
   serviceReady: 1, basicAp: 0, apRaw: 2, strobe: 0, effPedal: -1,
   bValid: 1, bMeasured: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   bRequestValid: 1, bRequested: 0, bHeatValid: 1, bReason: "仅演示，不向车辆发送请求",
@@ -2238,7 +2206,6 @@ function render(d) {
     options.push('辅助增强 2+2');
     if (c.blinker) options.push('自动超车');
     if (c.fsdViz) options.push('扩展渲染');
-    if (c.sum85) options.push('R79召唤');
   }
   const drvOpts = [];
   if (c.pedal>=0) drvOpts.push(['舒适','标准','运动'][c.pedal]+'踏板');
@@ -2267,7 +2234,6 @@ function render(d) {
   setDriveRow('rowBlinker', 'swBlinker', c.blinker, active);
   setDriveRow('rowFsdViz', 'swFsdViz', c.fsdViz, active);
   setDriveRow('rowVizPause', 'swVizPause', c.vizPause, active && c.fsdViz);
-  setDriveRow('rowSum85', 'swSum85', c.sum85, active);
   $('btnDrive').disabled = false;
   for (const [id,selected] of [['segPedal',c.pedal+1],['segBrake',c.brkMode]]) {
     const bar = $(id);
@@ -2278,7 +2244,6 @@ function render(d) {
     });
   }
   $('subSvcMode').textContent=d.serviceReady ? 'P 挡静止 · 点击确认请求' : '未就绪 · 需要有效驻车状态';
-  $('subSummon').textContent=!active ? '需先开启辅助增强' : (c.sum85 ? '±85m 远距召唤已开启' : '当前使用原车召唤范围');
   $('apStatus').textContent = !d.apValid ? '未知' : (d.basicAp ? '已激活' : '未激活');
   $('noaStatus').textContent = !d.apValid ? '未知' : (c.noa ? '已激活' : '未激活');
 

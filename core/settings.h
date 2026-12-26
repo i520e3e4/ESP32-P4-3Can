@@ -63,15 +63,14 @@ inline const char* applySetting(AppConfig& c, const char* key, const char* value
 
   // 2+2 EAP-dependent features (require assist == 1)
   if (!strcmp(key,"blinker") || !strcmp(key,"fsdViz") ||
-      !strcmp(key,"vizPause") || !strcmp(key,"sum85") || !strcmp(key,"fbRst")) {
+      !strcmp(key,"vizPause") || !strcmp(key,"fbRst")) {
     if (!c.driveEnabled()) return "请先开启「辅助增强 (2+2)」";
     if (!strcmp(key,"blinker"))      c.autoBlinker = n;
     else if (!strcmp(key,"fsdViz"))  c.fsdViz = n;
     else if (!strcmp(key,"vizPause")) {
       if (n && !c.fsdViz) return "请先开启扩展道路感知渲染";
       c.fsdVizPauseOnAp = n;
-    } else if (!strcmp(key,"sum85")) c.summon85m = n;
-    else if (!strcmp(key,"fbRst"))   c.fastBootRestore = n;
+    } else if (!strcmp(key,"fbRst")) c.fastBootRestore = n;
     return nullptr;
   }
 
