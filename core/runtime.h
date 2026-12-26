@@ -5,6 +5,7 @@
 // not hold it over network responses, OTA operations or Preferences writes.
 inline SemaphoreHandle_t runtimeMutex = nullptr;
 inline bool maintenance = false;
+inline bool otaKeep331  = false;
 class RuntimeLock {
 public:
   RuntimeLock() { xSemaphoreTake(runtimeMutex, portMAX_DELAY); }

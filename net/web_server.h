@@ -381,14 +381,18 @@ private:
     reply(ok ? 200 : 409, ok ? "已提交请求，请在车机确认结果" : err.c_str());
   }
 
-  void pauseRequests() {
+  void pauseRequests(bool keep331ForOta = false) {
     RuntimeLock lock;
+    const bool keep = keep331ForOta && gConfig.cfg.driveEnabled() && gState.isPark() &&
+                      gState.isRoleFresh(BUS_CHASSIS, millis());
     maintenance=true;
+    otaKeep331=keep;
     gCan.invalidate();
-    gCan.pauseDrivers();
+    gCan.pauseDrivers(keep);
   }
   void resumeMonitoring() {
     RuntimeLock lock;
+    otaKeep331=false;
     gCan.resumeDrivers();
     gCan.invalidate();
     maintenance=false;
@@ -478,7 +482,7 @@ private:
       if (!up.filename.endsWith("-" P4_BUILD_VARIANT ".OTA.bin"))
         return stopUpload("固件名称与当前板卡不匹配");
 #endif
-      pauseRequests();
+      pauseRequests(true);
       _uploadOpen=true;
       _fileComplete=false;
       if (!Update.begin(UPDATE_SIZE_UNKNOWN)) stopUpload("无法启动更新");

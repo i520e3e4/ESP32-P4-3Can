@@ -56,10 +56,11 @@ public:
     }
   }
 
-  void pauseDrivers() {
+  void pauseDrivers(bool keepChassis = false) {
     for (uint8_t port = 0; port < BUS_COUNT; ++port) {
       if (!_installed[port]) continue;
       twai_clear_transmit_queue_v2(_handles[port]);
+      if (keepChassis && physPortToRole(_profile, port) == BUS_CHASSIS) continue;
       twai_stop_v2(_handles[port]);
     }
   }
@@ -67,8 +68,33 @@ public:
   void resumeDrivers() {
     for (uint8_t port = 0; port < BUS_COUNT; ++port) {
       if (!_installed[port]) continue;
-      twai_clear_receive_queue_v2(_handles[port]);
-      twai_start_v2(_handles[port]);
+      twai_status_info_t st{};
+      if (twai_get_status_info_v2(_handles[port], &st) == ESP_OK && st.state == TWAI_STATE_STOPPED) {
+        twai_clear_receive_queue_v2(_handles[port]);
+        twai_start_v2(_handles[port]);
+      }
+    }
+  }
+
+  // Lightweight Park-only 0x331 responder during OTA so MCU never reboots mid-upload
+  void serviceOta331KeepAlive(uint8_t targetLow6) {
+    if (!_ready) return;
+    const uint8_t port = roleToPhysPort(_profile, BUS_CHASSIS);
+    if (!_installed[port]) return;
+    twai_message_t msg;
+    for (int n = 0; n < 64; ++n) {
+      if (twai_receive_v2(_handles[port], &msg, 0) != ESP_OK) break;
+      if (msg.extd || msg.rtr || msg.identifier != 0x331 ||
+          msg.data_length_code < 6 || msg.data_length_code > 8) continue;
+      const uint32_t ms = millis();
+      if (isEcho(BUS_CHASSIS, msg, ms)) continue;
+      uint8_t wantByte0 = static_cast<uint8_t>((msg.data[0] & 0xC0U) | (targetLow6 & 0x3FU));
+      if (msg.data[0] != wantByte0) {
+        uint8_t out[8] = {0};
+        memcpy(out, msg.data, msg.data_length_code);
+        out[0] = wantByte0;
+        sendRoleFrame(BUS_CHASSIS, 0x331, out, msg.data_length_code);
+      }
     }
   }
 

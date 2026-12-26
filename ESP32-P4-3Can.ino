@@ -26,7 +26,11 @@ static void onSessionEnd() {
 static void canRealtimeTask(void*) {
   for (;;) {
     if (maintenance) {
-      vTaskDelay(20);
+      {
+        RuntimeLock lock;
+        if (otaKeep331) gCan.serviceOta331KeepAlive(0x12U);
+      }
+      vTaskDelay(15);
       continue;
     }
     {
