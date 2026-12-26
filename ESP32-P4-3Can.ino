@@ -44,18 +44,20 @@ static void canRealtimeTask(void*) {
 }
 
 void setup() {
-  Serial.begin(115200);
   runtimeMutex = xSemaphoreCreateMutex();
   if (!runtimeMutex || !gConfig.begin()) {
+    Serial.begin(115200);
     Serial.println("Settings unavailable. CAN and network disabled.");
     return;
   }
   if (gConfig.cfg.modelConfirmed) {
     gCan.begin(onCanStockFrame, onSessionEnd);
     if (xTaskCreatePinnedToCore(canRealtimeTask,"can_rt",8192,nullptr,5,nullptr,1)!=pdPASS) {
+      Serial.begin(115200);
       Serial.println("CAN task unavailable. No vehicle requests.");
     }
   }
+  Serial.begin(115200);
   gNet.begin();
   gWeb.begin();
 #ifdef P4_BUILD_VARIANT

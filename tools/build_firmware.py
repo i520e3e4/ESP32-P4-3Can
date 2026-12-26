@@ -84,7 +84,7 @@ def fqbn_for(chip_variant: str) -> str:
         f"ChipVariant={chip_variant},"
         "FlashSize=16M,"
         "PartitionScheme=app3M_fat9M_16MB,"
-        "PSRAM=enabled,"
+        "PSRAM=disabled,"
         "USBMode=hwcdc,"
         "CDCOnBoot=cdc,"
         "FlashMode=qio"
