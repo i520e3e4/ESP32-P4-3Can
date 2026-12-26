@@ -51,7 +51,7 @@ public:
 
     // Cold-boot fast restore: on the very first genuine CHASSIS frame after wake-up (non-D/N/R only),
     // immediately fire 0x331 (0x12) using the profile-bound, DLC-validated NVS snapshot (once).
-    if (!_bootSnapFired && !gState.f331_apTier.valid &&
+    if (!_bootSnapFired && gConfig.cfg.fastBootRestore && !gState.f331_apTier.valid &&
         gConfig.cfg.driveEnabled() && isNonDrivingGear() && gConfig.hasValid331Snapshot()) {
       _bootSnapFired = true;
       send331Override(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U);
@@ -166,10 +166,10 @@ private:
     bool touched = false;
 
     if (mux == 0) {
-      // Traffic Light & Stop Sign Control (TLSSC) — NO 2+2 required; ONLY while AP is active,
-      // with built-in always-on Highway & NOA auto-release safety guards
-      if ((gConfig.cfg.apTierMode & 0x01U) && gState.isApActive()) {
-        bool tlsscBlocked = gState.isHighway || gState.isNoaActive();
+      // Traffic Light & Stop Sign Control (TLSSC) — NO 2+2 required; ONLY while basic AP is active,
+      // with built-in always-on Highway & NOA auto-release safety guards (requires fresh non-highway 0x238)
+      if ((gConfig.cfg.apTierMode & 0x01U) && gState.isBasicApActive()) {
+        bool tlsscBlocked = !gState.highwayValid || gState.isHighway || gState.isNoaActive();
         if (tlsscBlocked) {
           out[4] &= static_cast<uint8_t>(~0xC0U);
         } else {

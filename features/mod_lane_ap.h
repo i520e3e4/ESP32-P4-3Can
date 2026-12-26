@@ -121,7 +121,9 @@ private:
     }
 
     if (!gConfig.cfg.driveEnabled() || !gConfig.cfg.autoBlinker || !gState.laneProposal() || !gState.speedValid || gState.speedKph < 30.0f) return;
-    if (gState.turnSignal != 0 || (nowMs - _lastAutoBlinkerMs) < 4500) return;
+    const bool yl = gConfig.cfg.profile == PROFILE_MODEL_YL;
+    const bool turnConfirmedOff = yl ? !gState.manualStalkTurn : (gState.turnValid && gState.turnSignal == 0);
+    if (!turnConfirmedOff || (nowMs - _lastAutoBlinkerMs) < 4500) return;
 
     // Fresh NOA lane change proposal waiting for turn signal confirmation
     uint8_t reqDir = (gState.behaviorType == 2) ? 1 : ((gState.behaviorType == 3) ? 2 : 0);
@@ -205,8 +207,10 @@ private:
       return;
     }
 
-    // Wait at least 1.2s after disengage, blinker cancelled, and steering stabilized for 650 ms
-    if ((nowMs - _disengageMs) >= 1200 && gState.turnSignal == 0 && fabsf(gState.driverTorqueNm) < 1.4f) {
+    // Wait at least 1.2s after disengage, blinker confirmed off, and steering stabilized for 650 ms
+    const bool yl = gConfig.cfg.profile == PROFILE_MODEL_YL;
+    const bool turnConfirmedOff = yl ? !gState.manualStalkTurn : (gState.turnValid && gState.turnSignal == 0);
+    if ((nowMs - _disengageMs) >= 1200 && turnConfirmedOff && fabsf(gState.driverTorqueNm) < 1.4f) {
       if (_centeredSinceMs == 0) {
         _centeredSinceMs = nowMs;
       } else if ((nowMs - _centeredSinceMs) >= 650) {

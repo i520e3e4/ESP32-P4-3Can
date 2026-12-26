@@ -72,10 +72,12 @@ void loop() {
   bool saveSnap = false;
   if (!maintenance) {
     RuntimeLock lock;
-    saveSnap = gFeatures.apUnlock.takePendingSnapshot(snap);
+    saveSnap = gFeatures.apUnlock.takePendingSnapshot(snap) &&
+               memcmp(&snap, &gConfig.savedSnap, sizeof(CanSnapshotBlob)) != 0;
   }
-  if (saveSnap) {
-    gConfig.saveSnapshotIfChanged(snap);
+  if (saveSnap && gConfig.writeSnapshotNvs(snap)) {
+    RuntimeLock lock;
+    gConfig.savedSnap = snap;
   }
   gWeb.tick();
   delay(2);

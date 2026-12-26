@@ -50,10 +50,17 @@ public:
 
   bool bodyReady() const { return roleReady(BUS_BODY); }
 
+  void clearTxQueues() {
+    for (uint8_t port = 0; port < BUS_COUNT; ++port) {
+      if (_installed[port]) twai_clear_transmit_queue_v2(_handles[port]);
+    }
+  }
+
   void invalidate() {
     _current = nullptr;
     for (auto& e : _echo) e = {};
     _seenMask = 0;
+    clearTxQueues();
     gConfig.cfg.stopRequests();
     gState.invalidate();
     if (_reset) _reset();
@@ -70,6 +77,9 @@ public:
         _seenMask &= static_cast<uint8_t>(~(1u << r));
         if (r == BUS_BODY) {
           gConfig.cfg.stopRequests();
+          gState.bus[BUS_BODY].sessionRx = 0;
+          gState.bus[BUS_BODY].sessionStartMs = 0;
+          gState.tripPlanId = 0;
         }
       }
     }

@@ -6,6 +6,8 @@ public:
   uint32_t txCount = 0;
   const char* reason = "";
 
+  bool isArmed() const { return _layout != 0; }
+
   void reset(const char* message) {
     gConfig.cfg.battPreheat = false;
     _layout = 0;
@@ -68,7 +70,9 @@ public:
     if (role != BUS_BODY || dlc != 8 || !gConfig.cfg.battPreheat) return;
 
     // 1. UI_tripPlanning (0x347 / 0x082) — primary supercharger preconditioning trigger
+    // Only act on frames accepted by VehicleState (filters out non-trip-planning alerts sharing 0x347)
     if (id == _layout && (id == 0x347 || id == 0x082)) {
+      if (!gState.f347_tripPlan.valid || gState.f347_tripPlan.rxMs != now) return;
       tick(now);
       if (!gConfig.cfg.battPreheat) return;
       uint8_t out[8];

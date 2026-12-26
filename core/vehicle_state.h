@@ -91,6 +91,7 @@ public:
   bool     thModeValid    = false;
   uint8_t  valveMode      = 0;     // 0x201 m1: 0=Series, 1=Parallel, 2=Blend, 3=Ambient
   uint8_t  hpReqMode      = 0;     // 0x201 m1: 2=Series Bypass
+  bool     highwayValid   = false;
   bool     isHighway      = false; // 0x238 controlledAccess && gpsRoadMatch
 
   // Per-role bus telemetry
@@ -141,9 +142,13 @@ public:
   bool isPark() const {
     const uint32_t now = millis();
     // Block if fresh speed >= 0.5 km/h or fresh gear is R(2)/N(3)/D(4).
-    // Allow when parked & idle (even if PARTY 0x257 or HV 0x118 is asleep/SNA).
+    // Allow when parked & idle (even if PARTY 0x257 or HV 0x118 is asleep/SNA),
+    // but never treat a sudden signal dropout right after R/N/D or motion as Park.
     if (speedValid && (now - _speedMs <= DRIVE_MS) && fabsf(speedKph) >= 0.5f) return false;
-    if (gearValid  && (now - _gearMs  <= DRIVE_MS) && gear != 1) return false;
+    if (gearValid  && (now - _gearMs  <= DRIVE_MS)) {
+      return gear == 1 && isRoleFresh(BUS_BODY, now);
+    }
+    if (_hadNonPark && (now - _lastNonParkMs <= 5000)) return false;
     return isRoleFresh(BUS_BODY, now);
   }
 
@@ -199,7 +204,10 @@ public:
       turnSignal = 0;
     }
     if (now - lastManualTurnMs > 350) manualStalkTurn = false;
-    if (now - _highwayMs > 2000) isHighway = false;
+    if (now - _highwayMs > 3000) {
+      highwayValid = false;
+      isHighway = false;
+    }
     if (now - _pedalMs > 2000) {
       pedalValid = false;
       stockPedalMap = 0;
@@ -269,6 +277,14 @@ public:
         gearValid = raw >= 1 && raw <= 4;
         gear = gearValid ? raw : 0;
         _gearMs = nowMs;
+        if (gearValid) {
+          if (gear != 1) {
+            _hadNonPark = true;
+            _lastNonParkMs = nowMs;
+          } else if (!speedValid || fabsf(speedKph) < 0.5f) {
+            _hadNonPark = false;
+          }
+        }
         int32_t acc = dlc == 8 ? CanCodec::getSignedBitsLE(d, dlc, 52, 12) : -2048;
         accelMps2 = acc != -2048 ? acc * 0.01f : 0.0f;
         break;
@@ -280,6 +296,10 @@ public:
         speedValid = raw != 0xfff;
         speedKph = speedValid ? (static_cast<int32_t>(raw) - 500) * 0.08f : 0.0f;
         _speedMs = nowMs;
+        if (speedValid && fabsf(speedKph) >= 0.5f) {
+          _hadNonPark = true;
+          _lastNonParkMs = nowMs;
+        }
         break;
       }
 
@@ -580,6 +600,7 @@ public:
       case 0x238: { // UI_driverAssistMapData (8B) - Highway / controlled-access road context
         if (dlc >= 5 && role == BUS_CHASSIS) {
           _highwayMs = nowMs;
+          highwayValid = true;
           bool gpsMatch   = ((d[3] >> 4) & 0x01U) != 0;
           bool ctrlAccess = ((d[4] >> 5) & 0x01U) != 0;
           isHighway = (gpsMatch && ctrlAccess);
@@ -686,6 +707,8 @@ private:
   static constexpr uint32_t PLANNER_MS = 2000;
   static constexpr uint32_t THERMAL_MS = 5000;
   uint32_t _gearMs = 0, _speedMs = 0, _torqueMs = 0, _turnMs = 0, _pedalMs = 0;
+  uint32_t _lastNonParkMs = 0;
+  bool     _hadNonPark = false;
   uint32_t _apMs = 0, _plannerMs = 0, _highwayMs = 0;
   uint32_t _battMs = 0, _heatRequestMs = 0;
   uint32_t _wheelMs = 0, _leftSeatMs = 0, _rightSeatMs = 0;

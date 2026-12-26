@@ -20,6 +20,7 @@ public:
     nag.cancel();
     laneAp.cancel();
     driveAux = ModDriveAux{};
+    gCan.clearTxQueues();
   }
 
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* data, uint8_t dlc, uint32_t nowMs) {
@@ -36,6 +37,9 @@ public:
 
   void tick(uint32_t nowMs) {
     if (maintenance || !gConfig.ready || !gConfig.cfg.modelConfirmed) return;
+    if (battPreheat.isArmed() && !gState.isRoleFresh(BUS_BODY, nowMs)) {
+      battPreheat.reset("车身总线离线，预热请求已停止");
+    }
     battPreheat.tick(nowMs);
     apUnlock.tick(nowMs);
     nag.tick(nowMs);

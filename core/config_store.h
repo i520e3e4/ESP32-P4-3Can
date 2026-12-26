@@ -255,18 +255,14 @@ public:
     return hasValid331Snapshot();
   }
 
-  // Persist snapshot only when content actually differs from NVS copy (prevents flash wear)
-  bool saveSnapshotIfChanged(const CanSnapshotBlob& nextSnap) {
+  // Persist snapshot to NVS without mutating savedSnap (caller updates savedSnap under RuntimeLock)
+  bool writeSnapshotNvs(const CanSnapshotBlob& nextSnap) const {
     if (nextSnap.magic != SNAPSHOT_MAGIC) return false;
-    if (memcmp(&nextSnap, &savedSnap, sizeof(CanSnapshotBlob)) == 0) return false;
-
     Preferences p;
     if (!p.begin("p4_3can", false)) return false;
-    bool ok=p.putBytes("snap_v3", &nextSnap, sizeof(nextSnap))==sizeof(nextSnap);
+    bool ok = p.putBytes("snap_v3", &nextSnap, sizeof(nextSnap)) == sizeof(nextSnap);
     p.end();
-    if (!ok) return false;
-    savedSnap = nextSnap;
-    return true;
+    return ok;
   }
 
   void clearSnapshot() {
@@ -294,8 +290,7 @@ public:
   bool save(const AppConfig& next) const {
     if (!valid(next)) return false;
     AppConfig saved=next, check{};
-    saved.heatOverride=false;
-    saved.battPreheat=false;
+    saved.stopRequests();
     Preferences p;
     if (!p.begin("p4_3can", false)) return false;
     bool ok=p.putBytes("settings3",&saved,sizeof(saved))==sizeof(saved) &&
