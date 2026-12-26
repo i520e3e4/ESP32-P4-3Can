@@ -986,6 +986,13 @@ button:disabled { cursor: default; }
           </div>
           <button id="swAssist" class="tswitch" role="switch" aria-label="开启辅助增强" aria-checked="false" disabled onclick="toggleAssist()"></button>
         </div>
+        <div id="rowBurst331" class="ctrl-row">
+          <div>
+            <div class="c-title">0x331 高频 100ms 周期补发</div>
+            <div class="c-desc">默认关闭（仅监听到原车 0x331 帧时紧跟补发）；若实车偶发掉回基础 AP，可开启 100ms 高频保持</div>
+          </div>
+          <button id="swBurst331" class="tswitch" role="switch" aria-label="0x331 100ms 高频补发" onclick="toggleDriveBool('burst331', '100ms 高频补发')"></button>
+        </div>
         <div id="rowBlinker" class="ctrl-row">
           <div>
             <div class="c-title">高速导航自动超车转向灯</div>
@@ -1680,14 +1687,14 @@ let pinFormDirty  = false;
 let pendingWfHide = 0;
 
 const $ = id => document.getElementById(id);
-const driveKeys = ['blinker','fsdViz','vizPause'];
+const driveKeys = ['burst331','blinker','fsdViz','vizPause'];
 let writing = false;
 let reading = false;
 let generation = 0;
 let rebootPending = false;
 let editingTarget = false;
 const MOCK_STATE = {
-  ver: "1.1.7", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
+  ver: "1.1.8", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
   serviceReady: 1, basicAp: 0, apRaw: 2, strobe: 0, effPedal: -1,
   bValid: 1, bMeasured: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   bRequestValid: 1, bRequested: 0, bHeatValid: 1, bReason: "仅演示，不向车辆发送请求",
@@ -1707,7 +1714,7 @@ const MOCK_STATE = {
     {name:"PARTY", port:3, txPin:26, rxPin:27, rx:9650, tx:0, blk:0, fresh:1, age:25, off:0, ok:1}
   ],
   cfg: {
-    profile: 0, mdlOk: 1, skin: 1, assist: 0, eap22: 0, nag: 0, autoLc: 0, blinker: 0, contAp: 0, tlssc: 0, tlHwy: 1, tlNoa: 1,
+    profile: 0, mdlOk: 1, skin: 1, assist: 0, burst331: 0, eap22: 0, nag: 0, autoLc: 0, blinker: 0, contAp: 0, tlssc: 0, tlHwy: 1, tlNoa: 1,
     dmsOff: 0, fsdViz: 0, vizPause: 1, fbRst: 1, apChill: 0, pedal: -1, brkMode: 0, sum85: 0, noa: 0,
     wHeat: -1, sHeat: [-1,-1,-1,-1,-1], htOn: 0, bPre: 0, bTgt: 35,
     txPins: [20,22,26], rxPins: [21,23,27],
@@ -2231,6 +2238,7 @@ function render(d) {
   setDriveRow('rowApChill', 'swApChill', c.apChill, c.mdlOk);
 
   // 2+2 EAP-dependent features: locked until assist is ON
+  setDriveRow('rowBurst331', 'swBurst331', c.burst331, active);
   setDriveRow('rowBlinker', 'swBlinker', c.blinker, active);
   setDriveRow('rowFsdViz', 'swFsdViz', c.fsdViz, active);
   setDriveRow('rowVizPause', 'swVizPause', c.vizPause, active && c.fsdViz);

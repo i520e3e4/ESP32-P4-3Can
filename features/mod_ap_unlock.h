@@ -97,8 +97,9 @@ public:
       }
     }
 
-    // 100 ms periodic EAP 0x331 override on CHASSIS — ONLY when assist (2+2) is ON and live template exists
-    if (gConfig.cfg.driveEnabled() && gState.f331_apTier.valid && (nowMs - _last331BurstMs >= 100)) {
+    // Optional 100 ms periodic EAP 0x331 override on CHASSIS (default OFF: listen-and-follow only)
+    if (gConfig.cfg.driveEnabled() && (gConfig.cfg.apTierMode & 0x08U) &&
+        gState.f331_apTier.valid && (nowMs - _last331BurstMs >= 100)) {
       _last331BurstMs = nowMs;
       send331Override(gState.f331_apTier.data, gState.f331_apTier.dlc, 0x12U);
     }

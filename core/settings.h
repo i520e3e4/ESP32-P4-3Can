@@ -62,10 +62,11 @@ inline const char* applySetting(AppConfig& c, const char* key, const char* value
   if (!strcmp(key,"bPre"))         { c.battPreheat = n; return nullptr; }
 
   // 2+2 EAP-dependent features (require assist == 1)
-  if (!strcmp(key,"blinker") || !strcmp(key,"fsdViz") ||
+  if (!strcmp(key,"burst331") || !strcmp(key,"blinker") || !strcmp(key,"fsdViz") ||
       !strcmp(key,"vizPause") || !strcmp(key,"fbRst")) {
     if (!c.driveEnabled()) return "请先开启「辅助增强 (2+2)」";
-    if (!strcmp(key,"blinker"))      c.autoBlinker = n;
+    if (!strcmp(key,"burst331"))     c.apTierMode = n ? (c.apTierMode | 8U) : (c.apTierMode & ~8U);
+    else if (!strcmp(key,"blinker")) c.autoBlinker = n;
     else if (!strcmp(key,"fsdViz"))  c.fsdViz = n;
     else if (!strcmp(key,"vizPause")) {
       if (n && !c.fsdViz) return "请先开启扩展道路感知渲染";
