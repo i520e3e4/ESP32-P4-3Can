@@ -385,9 +385,11 @@ private:
     RuntimeLock lock;
     maintenance=true;
     gCan.invalidate();
+    gCan.pauseDrivers();
   }
   void resumeMonitoring() {
     RuntimeLock lock;
+    gCan.resumeDrivers();
     gCan.invalidate();
     maintenance=false;
   }

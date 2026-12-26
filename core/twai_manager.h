@@ -56,6 +56,22 @@ public:
     }
   }
 
+  void pauseDrivers() {
+    for (uint8_t port = 0; port < BUS_COUNT; ++port) {
+      if (!_installed[port]) continue;
+      twai_clear_transmit_queue_v2(_handles[port]);
+      twai_stop_v2(_handles[port]);
+    }
+  }
+
+  void resumeDrivers() {
+    for (uint8_t port = 0; port < BUS_COUNT; ++port) {
+      if (!_installed[port]) continue;
+      twai_clear_receive_queue_v2(_handles[port]);
+      twai_start_v2(_handles[port]);
+    }
+  }
+
   void invalidate() {
     _current = nullptr;
     for (auto& e : _echo) e = {};

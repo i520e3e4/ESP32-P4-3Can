@@ -44,15 +44,23 @@ public:
       return;
     }
 
-    // 3. SCCM_leftStalk (0x249, 4B) - Hold PULL 2s to start high-beam strobe, flick again to stop
+    // 3. SCCM_leftStalk (0x249, 4B) - Hold PULL 2s to start high-beam strobe immediately,
+    // keep strobing after release, flick again to stop (10s max safety cap)
     if (id == 0x249 && dlc == 4 && role == BUS_BODY) {
       if (!(gConfig.cfg.apTierMode & 0x10U) || profileIsStalkless(gConfig.cfg.profile)) {
-        _hbStrobeActive = false;
-        _hbPullStartMs  = 0;
+        _hbStrobeActive      = false;
+        _hbWaitRelease       = false;
+        _hbBlockUntilRelease = false;
+        _hbPullStartMs       = 0;
         return;
       }
       const uint8_t hb = (d[1] >> 4) & 0x03U; // 0=IDLE, 1=PULL (flash), 2=PUSH (high/low toggle)
       if (!_hbStrobeActive) {
+        if (_hbBlockUntilRelease) {
+          if (hb == 0U) _hbBlockUntilRelease = false;
+          _hbPullStartMs = 0;
+          return;
+        }
         if (hb == 1U) {
           if (_hbPullStartMs == 0) _hbPullStartMs = nowMs;
           else if (nowMs - _hbPullStartMs >= 2000U) {
@@ -64,25 +72,30 @@ public:
         } else {
           _hbPullStartMs = 0; // Normal PUSH toggle or <2s flash: untouched
         }
-      } else {
+      }
+      if (_hbStrobeActive) {
         if (_hbWaitRelease) {
           if (hb == 0U) _hbWaitRelease = false;
         } else if (hb == 1U || hb == 2U) {
           // Flick stalk again (PULL or PUSH) -> stop strobe immediately
-          _hbStrobeActive = false;
-          _hbPullStartMs  = 0;
+          _hbStrobeActive      = false;
+          _hbBlockUntilRelease = true;
+          _hbPullStartMs       = 0;
           return;
         }
         // Auto-stop after 10s safety cap
         if (nowMs - _hbStrobeStartMs >= 10000U) {
-          _hbStrobeActive = false;
-          _hbPullStartMs  = 0;
+          _hbStrobeActive      = false;
+          _hbWaitRelease       = false;
+          _hbBlockUntilRelease = (hb != 0U);
+          _hbPullStartMs       = 0;
           return;
         }
-        // Alternate PULL (1) / IDLE (0) every 110ms (~4.5 Hz) after driver releases stalk
-        if (!_hbWaitRelease && (nowMs - _hbLastTxMs >= 25U)) {
+        // Start strobing immediately at 2s (even while still holding PULL), and continue seamlessly after release.
+        // Phase 0 sends OFF (0) so the first visible blink happens right at 2s while high beam is already pulled on.
+        if (nowMs - _hbLastTxMs >= 25U) {
           _hbLastTxMs = nowMs;
-          const bool flashOn = (((nowMs - _hbStrobeStartMs) / 110U) & 1U) == 0U;
+          const bool flashOn = (((nowMs - _hbStrobeStartMs) / 110U) & 1U) == 1U;
           const uint8_t wantHb = flashOn ? 1U : 0U;
           if (hb != wantHb) {
             uint8_t out[4];
@@ -169,8 +182,9 @@ public:
 private:
   bool     _strobeActive    = false;
   uint32_t _strobeUntilMs   = 0;
-  bool     _hbStrobeActive  = false;
-  bool     _hbWaitRelease   = false;
+  bool     _hbStrobeActive      = false;
+  bool     _hbWaitRelease       = false;
+  bool     _hbBlockUntilRelease = false;
   uint32_t _hbPullStartMs   = 0;
   uint32_t _hbStrobeStartMs = 0;
   uint32_t _hbLastTxMs      = 0;

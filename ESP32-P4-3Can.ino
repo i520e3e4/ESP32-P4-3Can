@@ -25,6 +25,10 @@ static void onSessionEnd() {
 
 static void canRealtimeTask(void*) {
   for (;;) {
+    if (maintenance) {
+      vTaskDelay(20);
+      continue;
+    }
     {
       RuntimeLock lock;
       gCan.checkBusHealth(millis());
