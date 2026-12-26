@@ -49,16 +49,16 @@ public:
 
     if (role != BUS_CHASSIS) return;
 
-    // Cold-boot fast restore: on the very first genuine CHASSIS frame after wake-up,
+    // Cold-boot fast restore: on the very first genuine CHASSIS frame after wake-up (non-D/N/R only),
     // immediately fire 0x331 (0x12) using the profile-bound, DLC-validated NVS snapshot (once).
     if (!_bootSnapFired && !gState.f331_apTier.valid &&
-        gConfig.cfg.driveEnabled() && gConfig.hasValid331Snapshot()) {
+        gConfig.cfg.driveEnabled() && isNonDrivingGear() && gConfig.hasValid331Snapshot()) {
       _bootSnapFired = true;
       send331Override(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U);
       _last331BurstMs = nowMs;
     }
 
-    // 1. EAP 2+2 tier override on CHASSIS (0x331 = 0x12) — ONLY when assist (2+2) is ON
+    // 1. EAP 2+2 tier override on CHASSIS (0x331 = (orig & 0xC0) | 0x12) — non-D/N/R only
     if (id == 0x331 && dlc >= 6 && dlc <= 8) {
       _bootSnapFired = true;
       // Stage live stock 0x331 + real DLC + profile for lazy NVS persistence on Core 0
@@ -71,7 +71,8 @@ public:
         _pendingSnap     = next;
         _snapSavePending = true;
       }
-      if (gConfig.cfg.driveEnabled() && d[0] != 0x12U) {
+      uint8_t wantByte0 = static_cast<uint8_t>((d[0] & 0xC0U) | 0x12U);
+      if (gConfig.cfg.driveEnabled() && isNonDrivingGear() && d[0] != wantByte0) {
         send331Override(d, dlc, 0x12U);
         _last331BurstMs = nowMs;
       }
@@ -143,11 +144,17 @@ private:
   bool            _snapSavePending     = false;
   CanSnapshotBlob _pendingSnap         = {};
 
-  void send331Override(const uint8_t* src, uint8_t dlc, uint8_t targetByte0) {
+  static bool isNonDrivingGear() {
+    // Allow 0x331 only when NOT in R(2), N(3), or D(4) — prevents mid-drive MCU config flap/reboot
+    return !(gState.gearValid && (gState.gear == 2 || gState.gear == 3 || gState.gear == 4));
+  }
+
+  void send331Override(const uint8_t* src, uint8_t dlc, uint8_t targetLow6) {
     if (!src || dlc < 6 || dlc > 8) return;
     uint8_t out[8] = {0};
     memcpy(out, src, dlc);
-    out[0] = targetByte0;
+    // Preserve original bits 6..7 (0xC0) exactly as in stock P4Can/service_settings.h
+    out[0] = static_cast<uint8_t>((src[0] & 0xC0U) | (targetLow6 & 0x3FU));
     if (gCan.sendFrame(BUS_CHASSIS, 0x331, out, dlc)) {
       tx331Count++;
     }

@@ -24,7 +24,7 @@ public:
           static_cast<gpio_num_t>(c.canTx[port]), static_cast<gpio_num_t>(c.canRx[port]),
           TWAI_MODE_NORMAL);
       gen.controller_id = port;
-      gen.tx_queue_len = 0;  // No backlog across a settings change.
+      gen.tx_queue_len = 16; // Hardware arbitration retry prevents dropped 0x331 follow frames
       gen.rx_queue_len = 64;
       twai_timing_config_t timing = TWAI_TIMING_CONFIG_500KBITS();
       twai_filter_config_t filter = TWAI_FILTER_CONFIG_ACCEPT_ALL();
@@ -60,12 +60,23 @@ public:
   }
 
   void pollRx() {
-    // Invalidate before the first new frame, including after a long task stall.
+    // Track per-bus silence independently so PARTY sleeping in Park never wipes CHASSIS 0x331.
     const uint32_t now = millis();
+    bool anyFresh = false;
     for (uint8_t r=0; r<BUS_COUNT; ++r) {
-      if ((_seenMask & (1u << r)) && !gState.isRoleFresh(static_cast<BusRole>(r),now)) {
+      if (gState.isRoleFresh(static_cast<BusRole>(r), now)) {
+        anyFresh = true;
+      } else if (_seenMask & (1u << r)) {
+        _seenMask &= static_cast<uint8_t>(~(1u << r));
+        if (r == BUS_BODY) {
+          gConfig.cfg.stopRequests();
+        }
+      }
+    }
+    if (!anyFresh && _seenMask == 0 && (gState.bus[BUS_BODY].sessionRx || gState.bus[BUS_CHASSIS].sessionRx)) {
+      // Whole vehicle entered sleep -> clean session reset
+      if (!gState.isRoleFresh(BUS_BODY, now) && !gState.isRoleFresh(BUS_CHASSIS, now) && !gState.isRoleFresh(BUS_PARTY, now)) {
         invalidate();
-        break;
       }
     }
     gState.expire(now);
@@ -145,7 +156,7 @@ private:
     twai_message_t msg = {};
     msg.identifier = id;
     msg.data_length_code = dlc;
-    msg.ss = 1;
+    msg.ss = 0; // Normal CAN arbitration (do not drop on first collision)
     memcpy(msg.data, data, dlc);
     const uint8_t port = roleToPhysPort(_profile, role);
     if (twai_transmit_v2(_handles[port], &msg, 0) != ESP_OK) return false;
