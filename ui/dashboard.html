@@ -815,8 +815,19 @@ button:disabled { cursor: default; }
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M4.2 10.5h5.5M14.3 10.5h5.5M12 14.5v6.2"/></svg>
         </div>
         <div class="m-body">
-          <div class="m-title">行车与变道辅助</div>
-          <div class="m-sub" id="subAp">辅助增强 · 等待网关状态</div>
+          <div class="m-title">行车辅助</div>
+          <div class="m-sub" id="subAp">免接管 · 打灯自动变道 · 变道恢复 · 红绿灯</div>
+        </div>
+        <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+      </div>
+
+      <div class="menu-row" onclick="openView('eap')">
+        <div class="m-ico">
+          <svg viewBox="0 0 24 24"><path d="M3 20 7 4m14 16L17 4M12 18v-4m0-5V5"/><path d="m9 11 3-3 3 3"/></svg>
+        </div>
+        <div class="m-body">
+          <div class="m-title">辅助增强</div>
+          <div class="m-sub" id="subEap">未开启 · 解锁 2+2 导航变道 / 召唤 / 泊车</div>
         </div>
         <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
       </div>
@@ -920,12 +931,12 @@ button:disabled { cursor: default; }
 </div>
 
 
-<!-- ==================== SECONDARY VIEW: 行车与变道辅助 ==================== -->
+<!-- ==================== SECONDARY VIEW: 行车辅助 ==================== -->
 <section id="view-ap" class="subview">
   <div class="sub-inner">
     <div class="sub-nav">
       <button class="back-btn" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
-      <span class="sub-title">行车与变道辅助</span>
+      <span class="sub-title">行车辅助</span>
       <span></span>
     </div>
 
@@ -977,19 +988,39 @@ button:disabled { cursor: default; }
         <button id="btnDrive" class="t-btn" style="width:100%" onclick="openView('drive')">踏板模式与急刹双闪</button>
       </div>
 
+      <div class="sec-label">原车状态 · 只读</div>
+      <div class="assist-data">
+        <div class="card-block"><div class="c-desc">普通 AP</div><div id="apStatus" class="c-title">等待数据</div></div>
+        <div class="card-block"><div class="c-desc">导航辅助 NOA</div><div id="noaStatus" class="c-title">等待数据</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ==================== SECONDARY VIEW: 辅助增强 (2+2) ==================== -->
+<section id="view-eap" class="subview">
+  <div class="sub-inner">
+    <div class="sub-nav">
+      <button class="back-btn" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
+      <span class="sub-title">辅助增强</span>
+      <span></span>
+    </div>
+
+    <div class="sub-content">
       <div class="sec-label" id="driveHeading" style="color:#f59e0b">辅助增强功能（需开启 2+2 · 有重启与封号风险）</div>
       <div class="list-card">
         <div class="ctrl-row">
           <div>
             <div class="c-title">开启辅助增强 (解锁 EAP 2+2)</div>
-            <div class="c-desc" style="color:#f59e0b">改写 0x331 解锁高速导航变道 (NOA)、召唤与自动泊车，可能触发冷启动重启及账号风控/封号风险。</div>
+            <div class="c-desc" style="color:#f59e0b">仅在非行驶 (P 挡) 改写 0x331 解锁高速导航变道 (NOA)、召唤与自动泊车，存在账号风控与重启风险。</div>
           </div>
           <button id="swAssist" class="tswitch" role="switch" aria-label="开启辅助增强" aria-checked="false" disabled onclick="toggleAssist()"></button>
         </div>
         <div id="rowBurst331" class="ctrl-row">
           <div>
             <div class="c-title">P 挡 100ms 周期补发 (0x331)</div>
-            <div class="c-desc">默认关闭（全挡位仅监听到原车 0x331 时紧跟补发）；开启后仅在 P 挡每 100ms 保持一次防约 10 分钟重启，行驶中自动切回监听紧跟</div>
+            <div class="c-desc">默认关闭（仅监听到原车 0x331 时紧跟补发）；若 P 挡偶发掉配置或重启再按需开启，行驶中自动停发</div>
           </div>
           <button id="swBurst331" class="tswitch" role="switch" aria-label="P 挡 100ms 补发" onclick="toggleDriveBool('burst331', 'P 挡 100ms 补发')"></button>
         </div>
@@ -1014,12 +1045,6 @@ button:disabled { cursor: default; }
           </div>
           <button id="swVizPause" class="tswitch" role="switch" aria-label="激活期间自动避让" onclick="toggleVizPause()"></button>
         </div>
-      </div>
-
-      <div class="sec-label">原车状态 · 只读</div>
-      <div class="assist-data">
-        <div class="card-block"><div class="c-desc">普通 AP</div><div id="apStatus" class="c-title">等待数据</div></div>
-        <div class="card-block"><div class="c-desc">导航辅助 NOA</div><div id="noaStatus" class="c-title">等待数据</div></div>
       </div>
     </div>
   </div>
@@ -2216,10 +2241,12 @@ function render(d) {
   if (c.contAp) options.push('变道恢复');
   if (c.dmsOff) options.push('屏蔽DMS');
   if (c.tlssc) options.push('红绿灯');
+  const eapOpts = [];
   if (active) {
-    options.push('辅助增强 2+2');
-    if (c.blinker) options.push('自动超车');
-    if (c.fsdViz) options.push('扩展渲染');
+    eapOpts.push('已开启 2+2');
+    if (c.burst331) eapOpts.push('P挡100ms');
+    if (c.blinker) eapOpts.push('自动超车');
+    if (c.fsdViz) eapOpts.push('扩展渲染');
   }
   const drvOpts = [];
   if (c.pedal>=0) drvOpts.push(['舒适','标准','运动'][c.pedal]+'踏板');
@@ -2227,7 +2254,8 @@ function render(d) {
   if (c.brkMode) drvOpts.push('急刹双闪');
   if (c.hlStrobe) drvOpts.push('远光爆闪');
   const summary = drvOpts.join(' · ');
-  $('subAp').textContent = options.length ? options.join(' · ') : '免接管与打灯自动变道可直接开启，无需 2+2';
+  $('subAp').textContent = options.length ? options.join(' · ') : '免接管 · 打灯自动变道 · 变道恢复 · 红绿灯';
+  $('subEap').textContent = active ? eapOpts.join(' · ') : '未开启 · 解锁 2+2 导航变道 / 召唤 / 泊车';
   $('driveHeading').textContent = active ? '辅助增强功能（2+2 已开启）' : '辅助增强功能（需开启 2+2 · 有重启与封号风险）';
   $('driveLock').textContent = '踏板模式、急刹双闪与电池预热均可直接使用，无需开启 2+2。';
 
