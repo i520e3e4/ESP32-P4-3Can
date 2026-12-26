@@ -8,9 +8,10 @@
 
 class ModDriveAux {
 public:
-  uint32_t txPedalCount  = 0;
-  uint32_t txStrobeCount = 0;
-  uint32_t txSvcCount    = 0;
+  uint32_t txPedalCount    = 0;
+  uint32_t txStrobeCount   = 0;
+  uint32_t txHlStrobeCount = 0;
+  uint32_t txSvcCount      = 0;
 
   // Compute effective target pedal map (-1 = Stock, 0 = Chill, 1 = Standard/Sport, 2 = Performance)
   int8_t effectivePedalTarget() const {
@@ -43,6 +44,59 @@ public:
       return;
     }
 
+    // 3. SCCM_leftStalk (0x249, 4B) - Hold PULL 2s to start high-beam strobe, flick again to stop
+    if (id == 0x249 && dlc == 4 && role == BUS_BODY) {
+      if (!(gConfig.cfg.apTierMode & 0x10U) || profileIsStalkless(gConfig.cfg.profile)) {
+        _hbStrobeActive = false;
+        _hbPullStartMs  = 0;
+        return;
+      }
+      const uint8_t hb = (d[1] >> 4) & 0x03U; // 0=IDLE, 1=PULL (flash), 2=PUSH (high/low toggle)
+      if (!_hbStrobeActive) {
+        if (hb == 1U) {
+          if (_hbPullStartMs == 0) _hbPullStartMs = nowMs;
+          else if (nowMs - _hbPullStartMs >= 2000U) {
+            _hbStrobeActive  = true;
+            _hbWaitRelease   = true;
+            _hbStrobeStartMs = nowMs;
+            _hbLastTxMs      = 0;
+          }
+        } else {
+          _hbPullStartMs = 0; // Normal PUSH toggle or <2s flash: untouched
+        }
+      } else {
+        if (_hbWaitRelease) {
+          if (hb == 0U) _hbWaitRelease = false;
+        } else if (hb == 1U || hb == 2U) {
+          // Flick stalk again (PULL or PUSH) -> stop strobe immediately
+          _hbStrobeActive = false;
+          _hbPullStartMs  = 0;
+          return;
+        }
+        // Auto-stop after 10s safety cap
+        if (nowMs - _hbStrobeStartMs >= 10000U) {
+          _hbStrobeActive = false;
+          _hbPullStartMs  = 0;
+          return;
+        }
+        // Alternate PULL (1) / IDLE (0) every 110ms (~4.5 Hz) after driver releases stalk
+        if (!_hbWaitRelease && (nowMs - _hbLastTxMs >= 25U)) {
+          _hbLastTxMs = nowMs;
+          const bool flashOn = (((nowMs - _hbStrobeStartMs) / 110U) & 1U) == 0U;
+          const uint8_t wantHb = flashOn ? 1U : 0U;
+          if (hb != wantHb) {
+            uint8_t out[4];
+            memcpy(out, d, 4);
+            uint8_t cnt = (out[1] + 1U) & 0x0FU;
+            out[1] = static_cast<uint8_t>((out[1] & 0xC0U) | (wantHb << 4) | cnt);
+            CanCodec::signLeftStalk249(out);
+            if (gCan.sendFrame(BUS_BODY, 0x249, out, 4)) txHlStrobeCount++;
+          }
+        }
+      }
+      return;
+    }
+
     // 2. DAS_bodyControls (0x3E9, 8B) - Dynamic Emergency Brake Light Strobe
     if (id == 0x3E9 && dlc == 8 && role == BUS_BODY) {
       if (gConfig.cfg.brakeStrobeMode && _strobeActive && int32_t(_strobeUntilMs-nowMs)>0) {
@@ -61,6 +115,13 @@ public:
   }
 
   void tick(uint32_t nowMs) {
+    if (!(gConfig.cfg.apTierMode & 0x10U) || maintenance) {
+      _hbStrobeActive = false;
+      _hbPullStartMs  = 0;
+    } else if (_hbStrobeActive && (nowMs - _hbStrobeStartMs >= 10000U)) {
+      _hbStrobeActive = false;
+      _hbPullStartMs  = 0;
+    }
     if (!gConfig.cfg.modelConfirmed || !gConfig.cfg.brakeStrobeMode || maintenance ||
         !gState.gearValid || gState.gear!=4 || !gState.speedValid || !gState.brakeValid) {
       _strobeActive=false;
@@ -103,8 +164,14 @@ public:
   }
 
   bool isStrobeActive() const { return _strobeActive; }
+  bool isHlStrobeActive() const { return _hbStrobeActive; }
 
 private:
-  bool     _strobeActive   = false;
-  uint32_t _strobeUntilMs  = 0;
+  bool     _strobeActive    = false;
+  uint32_t _strobeUntilMs   = 0;
+  bool     _hbStrobeActive  = false;
+  bool     _hbWaitRelease   = false;
+  uint32_t _hbPullStartMs   = 0;
+  uint32_t _hbStrobeStartMs = 0;
+  uint32_t _hbLastTxMs      = 0;
 };

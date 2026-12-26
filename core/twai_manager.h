@@ -107,7 +107,7 @@ public:
       } else if (id == 0x293) {
         if (dlc != 8 || !(c.apTierMode & 4U) || !gState.isApActive()) return false;
       } else if (id == 0x249) {
-        if (dlc != 4 || !c.driveEnabled() || !c.autoBlinker) return false;
+        if (dlc != 4 || (!(c.apTierMode & 16U) && !(c.driveEnabled() && c.autoBlinker))) return false;
       } else if (id == 0x229) {
         if (dlc != 3 || !c.continuousAp) return false;
       } else if (id == 0x3C2) {

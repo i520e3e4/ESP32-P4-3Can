@@ -252,6 +252,7 @@ private:
     j += "\"contAp\":" + String(c.continuousAp ? 1 : 0) + ",";
     j += "\"tlssc\":" + String((c.apTierMode & 1U) ? 1 : 0) + ",";
     j += "\"burst331\":" + String((c.apTierMode & 8U) ? 1 : 0) + ",";
+    j += "\"hlStrobe\":" + String((c.apTierMode & 16U) ? 1 : 0) + ",";
     j += "\"tlHwy\":" + String(c.tlsscHighwayBlock ? 1 : 0) + ",";
     j += "\"tlNoa\":" + String(c.tlsscNoaBlock ? 1 : 0) + ",";
     j += "\"dmsOff\":" + String(c.dmsSuppress ? 1 : 0) + ",";
@@ -343,7 +344,7 @@ private:
       RuntimeLock lock;
       // A timeout or bus fault may have ended a session during the NVS write.
       auto& live=gConfig.cfg;
-      if (key=="assist" || key=="brkMode" || key=="nag" || key=="autoLc" ||
+      if (key=="assist" || key=="brkMode" || key=="hlStrobe" || key=="nag" || key=="autoLc" ||
           key=="blinker" || key=="contAp") gFeatures.cancelDriving();
       live.assist=next.assist;
       live.nagKiller=next.nagKiller;

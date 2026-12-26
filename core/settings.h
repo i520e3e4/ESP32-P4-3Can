@@ -56,6 +56,7 @@ inline const char* applySetting(AppConfig& c, const char* key, const char* value
   if (!strcmp(key,"contAp"))       { c.continuousAp = n; return nullptr; }
   if (!strcmp(key,"dmsOff"))       { c.dmsSuppress = n; return nullptr; }
   if (!strcmp(key,"tlssc"))        { c.apTierMode = n ? (c.apTierMode | 1U) : (c.apTierMode & ~1U); return nullptr; }
+  if (!strcmp(key,"hlStrobe"))     { c.apTierMode = n ? (c.apTierMode | 16U) : (c.apTierMode & ~16U); return nullptr; }
   if (!strcmp(key,"apChill"))      { c.apAutoChill = n; return nullptr; }
   if (!strcmp(key,"assist"))       { c.assist = n; return nullptr; }
   if (!strcmp(key,"htOn"))         { if (!n) c.stopCabinHeat(); else c.heatOverride = true; return nullptr; }

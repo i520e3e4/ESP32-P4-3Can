@@ -1201,6 +1201,13 @@ button:disabled { cursor: default; }
         <div class="c-desc" style="margin-top:10px">
           仅在挡位、车速及制动数据有效且满足触发条件时发出请求。
         </div>
+        <div id="rowHlStrobe" class="ctrl-row" style="padding:14px 0 0;margin-top:12px;border-top:1px solid var(--border);border-bottom:none">
+          <div>
+            <div class="c-title">灯光拨杆长按 2 秒远光爆闪</div>
+            <div class="c-desc">向怀里拉住左侧灯光拨杆 2 秒开启高频远光爆闪，松手保持，再拨一下拨杆立即关闭（最长 10 秒自动停）；日常轻拉闪灯与向前推切换远/近光不受任何干扰</div>
+          </div>
+          <button id="swHlStrobe" role="switch" aria-label="灯光拨杆长按 2 秒远光爆闪" class="tswitch" onclick="toggleBool('hlStrobe', '远光爆闪')"></button>
+        </div>
       </div>
 
       <div class="sec-label">电池温度与预热请求</div>
@@ -1694,7 +1701,7 @@ let generation = 0;
 let rebootPending = false;
 let editingTarget = false;
 const MOCK_STATE = {
-  ver: "1.1.9", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
+  ver: "1.1.10", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
   serviceReady: 1, basicAp: 0, apRaw: 2, strobe: 0, effPedal: -1,
   bValid: 1, bMeasured: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   bRequestValid: 1, bRequested: 0, bHeatValid: 1, bReason: "仅演示，不向车辆发送请求",
@@ -1714,7 +1721,7 @@ const MOCK_STATE = {
     {name:"PARTY", port:3, txPin:26, rxPin:27, rx:9650, tx:0, blk:0, fresh:1, age:25, off:0, ok:1}
   ],
   cfg: {
-    profile: 0, mdlOk: 1, skin: 1, assist: 0, burst331: 0, eap22: 0, nag: 0, autoLc: 0, blinker: 0, contAp: 0, tlssc: 0, tlHwy: 1, tlNoa: 1,
+    profile: 0, mdlOk: 1, skin: 1, assist: 0, burst331: 0, hlStrobe: 0, eap22: 0, nag: 0, autoLc: 0, blinker: 0, contAp: 0, tlssc: 0, tlHwy: 1, tlNoa: 1,
     dmsOff: 0, fsdViz: 0, vizPause: 1, fbRst: 1, apChill: 0, pedal: -1, brkMode: 0, sum85: 0, noa: 0,
     wHeat: -1, sHeat: [-1,-1,-1,-1,-1], htOn: 0, bPre: 0, bTgt: 35,
     txPins: [20,22,26], rxPins: [21,23,27],
@@ -2218,6 +2225,7 @@ function render(d) {
   if (c.pedal>=0) drvOpts.push(['舒适','标准','运动'][c.pedal]+'踏板');
   if (c.apChill) drvOpts.push('自动舒适');
   if (c.brkMode) drvOpts.push('急刹双闪');
+  if (c.hlStrobe) drvOpts.push('远光爆闪');
   const summary = drvOpts.join(' · ');
   $('subAp').textContent = options.length ? options.join(' · ') : '免接管与打灯自动变道可直接开启，无需 2+2';
   $('driveHeading').textContent = active ? '辅助增强功能（2+2 已开启）' : '辅助增强功能（需开启 2+2 · 有重启与封号风险）';
@@ -2236,6 +2244,7 @@ function render(d) {
   setDriveRow('rowTlssc', 'swTlssc', c.tlssc, c.mdlOk);
   setDriveRow('rowAssistChill', 'swAssistChill', c.apChill, c.mdlOk);
   setDriveRow('rowApChill', 'swApChill', c.apChill, c.mdlOk);
+  setDriveRow('rowHlStrobe', 'swHlStrobe', c.hlStrobe, c.mdlOk);
 
   // 2+2 EAP-dependent features: locked until assist is ON
   setDriveRow('rowBurst331', 'swBurst331', c.burst331, active);
