@@ -2250,7 +2250,7 @@ function render(d) {
     const b = d.bus[i];
     const dot = document.getElementById('hDot' + i);
     const hasErr  = !b.ok || b.off || b.st >= 2;
-    const hasWarn = b.mis >= 0 || (b.rxErr >= 32) || (b.txErr >= 32);
+    const hasWarn = b.mis >= 0 || (b.rxErr >= 32) || (b.txErr >= 96);
     dot.className = 'bus-dot' + (hasErr ? ' err' : (hasWarn ? ' warn' : (b.fresh ? ' ok' : '')));
   }
 
@@ -2371,7 +2371,7 @@ function render(d) {
 
   const liveBuses = d.bus.filter(b => b.ok && !b.off && b.fresh).length;
   const anyMis = d.bus.some(b => b.mis >= 0);
-  const anyBusErr = d.bus.some(b => !b.ok || b.off || b.st >= 2 || b.rxErr >= 32 || b.txErr >= 32);
+  const anyBusErr = d.bus.some(b => !b.ok || b.off || b.st >= 2 || b.rxErr >= 32 || b.txErr >= 96);
   document.getElementById('subBus').textContent = anyMis
     ? '⚠️ 检测到总线疑似接反，已自动锁止发包！点入查看'
     : (anyBusErr
@@ -2497,9 +2497,12 @@ function render(d) {
     } else if (b.mis >= 0) {
       tag.textContent = '疑似接反→' + roleShort[b.mis]; tag.className = 'bus-tag warn';
       alerts.push(roleShort[i] + ' (CAN' + b.port + ') 收到了 ' + roleShort[b.mis] + ' 专属报文，疑似线序接反或车型架构选错（已自动锁止零发包）');
-    } else if (b.rxErr >= 32 || b.txErr >= 32) {
-      tag.textContent = '高误码预警'; tag.className = 'bus-tag warn';
-      alerts.push(roleShort[i] + ' (CAN' + b.port + ') 误码率偏高 (REC ' + b.rxErr + '/TEC ' + b.txErr + ')，请检查接触不良或线序反接');
+    } else if (b.rxErr >= 32) {
+      tag.textContent = '接收误码预警'; tag.className = 'bus-tag warn';
+      alerts.push(roleShort[i] + ' (CAN' + b.port + ') 接收误码偏高 (REC ' + b.rxErr + ')，请检查接触不良或 CANH/CANL 反接');
+    } else if (b.txErr >= 96) {
+      tag.textContent = '发送应答预警'; tag.className = 'bus-tag warn';
+      alerts.push(roleShort[i] + ' (CAN' + b.port + ') 发送错误偏高 (TEC ' + b.txErr + ')，请检查总线应答或收发器状态');
     } else if (b.fresh) {
       tag.textContent = '在线通信中'; tag.className = 'bus-tag live';
     } else if (b.st === 1) {
