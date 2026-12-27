@@ -23,9 +23,22 @@ All images are built with `16MB` partition layout (`app3M_fat9M_16MB`), universa
 
 | Release Image | Target Hardware | Connectivity |
 | --- | --- | --- |
-| `ESP32-P4-3Can-v1.2.1-C6-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + ESP32-C6 / ETH-M | Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
-| `ESP32-P4-3Can-v1.2.1-C6-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + ESP32-C6 / ETH-M | Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
-| `ESP32-P4-3Can-v1.2.1-C5-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + ESP32-C5 | Dual-band Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
+| `ESP32-P4-3Can-v1.2.1-C6-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C6 / ETH-M | Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
+| `ESP32-P4-3Can-v1.2.1-C6-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + C6 / ETH-M | Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
+| `ESP32-P4-3Can-v1.2.1-C5-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C5 / ETH-M | Dual-band Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
+| `ESP32-P4-3Can-v1.2.1-C5-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + C5 / ETH-M | Dual-band Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
+
+---
+
+## Interface Preview
+
+| Home Dashboard | Daily Driving Assists | Cabin Heating Cutaway |
+| :---: | :---: | :---: |
+| <img src="./docs/screenshots/home.png" width="240" alt="Home Dashboard"/> | <img src="./docs/screenshots/ap.png" width="240" alt="Driving Assists"/> | <img src="./docs/screenshots/climate.png" width="240" alt="Cabin Climate"/> |
+
+| Thermal Loop & Chip Temps | 3-Channel Bus Diagnostics & Self-Test |
+| :---: | :---: |
+| <img src="./docs/screenshots/thermal.png" width="240" alt="Thermal Management"/> | <img src="./docs/screenshots/bus.png" width="240" alt="Bus Diagnostics"/> |
 
 ---
 
@@ -80,7 +93,7 @@ All buses run at **500 kbps** with a 3-second silence timeout (zero TX when vehi
 
 ### Option B: macOS CLI Helper
 ```bash
-python3 tools/flash_mac.py --target rev3   # or --target rev1 / --target c5
+python3 tools/flash_mac.py --target rev3   # or --target rev1 / --target c5 / --target c5rev1
 ```
 *(Add `--erase` for a full flash wipe. By default `flash_mac.py` preserves existing NVS settings.)*
 
@@ -100,10 +113,11 @@ python3 tools/flash_mac.py --target rev3   # or --target rev1 / --target c5
 Requires `arduino-cli`, `esp32:esp32` Arduino Core `3.3.12`, and Python 3:
 
 ```bash
-python3 tools/build_firmware.py --target rev3   # C6-WIFI6-ETH-REV3
-python3 tools/build_firmware.py --target rev1   # C6-WIFI6-ETH-REV1
-python3 tools/build_firmware.py --target c5     # C5-WIFI6-ETH-REV3
-python3 tools/build_firmware.py --target all    # Build all 3 targets
+python3 tools/build_firmware.py --target rev3     # C6-WIFI6-ETH-REV3
+python3 tools/build_firmware.py --target rev1     # C6-WIFI6-ETH-REV1
+python3 tools/build_firmware.py --target c5       # C5-WIFI6-ETH-REV3
+python3 tools/build_firmware.py --target c5rev1   # C5-WIFI6-ETH-REV1
+python3 tools/build_firmware.py --target all      # Build all 4 targets
 ```
 
 ---

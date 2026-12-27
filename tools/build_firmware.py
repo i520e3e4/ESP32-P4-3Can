@@ -17,7 +17,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
-TARGETS = {"rev3": "C6-WIFI6-ETH-REV3", "rev1": "C6-WIFI6-ETH-REV1", "c5": "C5-WIFI6-ETH-REV3"}
+TARGETS = {
+    "rev3": "C6-WIFI6-ETH-REV3",
+    "rev1": "C6-WIFI6-ETH-REV1",
+    "c5": "C5-WIFI6-ETH-REV3",
+    "c5rev1": "C5-WIFI6-ETH-REV1",
+}
 BOOT, TABLE, NVS, OTA_DATA, APP = 0x2000, 0x8000, 0x9000, 0xE000, 0x10000
 APP_SIZE = 0x300000
 
@@ -161,7 +166,7 @@ def main() -> int:
     if args.target in ("rev1", "all"):
         compile_variant(TARGETS["rev1"], "prev3", [], fullflash_only=args.fullflash_only)
 
-    if args.target in ("c5", "all"):
+    if args.target in ("c5", "c5rev1", "all"):
         c5_sdk = args.c5_sdk.resolve()
         if not (c5_sdk / "lib" / "libespressif__esp_hosted.a").exists():
             if args.c5_src is None or not args.c5_src.is_dir():
@@ -170,7 +175,10 @@ def main() -> int:
                 [sys.executable, str(ROOT / "tools" / "build_c5_sdk.py"), "--src-dir", str(args.c5_src.resolve()), "--out-sdk", str(c5_sdk)],
                 check=True,
             )
-        compile_variant(TARGETS["c5"], "postv3", [f"compiler.sdk.path={c5_sdk}"], fullflash_only=args.fullflash_only)
+        if args.target in ("c5", "all"):
+            compile_variant(TARGETS["c5"], "postv3", [f"compiler.sdk.path={c5_sdk}"], fullflash_only=args.fullflash_only)
+        if args.target in ("c5rev1", "all"):
+            compile_variant(TARGETS["c5rev1"], "prev3", [f"compiler.sdk.path={c5_sdk}"], fullflash_only=args.fullflash_only)
 
     return 0
 

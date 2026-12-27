@@ -25,7 +25,20 @@
 | --- | --- | --- |
 | `ESP32-P4-3Can-v1.2.1-C6-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C6 / ETH-M | Wi-Fi 6 热点（无 C6 时自动回退有线 ETH + 内置 DHCP） |
 | `ESP32-P4-3Can-v1.2.1-C6-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + C6 / ETH-M | Wi-Fi 6 热点（无 C6 时自动回退有线 ETH + 内置 DHCP） |
-| `ESP32-P4-3Can-v1.2.1-C5-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C5 | 双频 Wi-Fi 6 热点（自动回退有线 ETH + 内置 DHCP） |
+| `ESP32-P4-3Can-v1.2.1-C5-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C5 / ETH-M | 双频 Wi-Fi 6 热点（无 C5 时自动回退有线 ETH + 内置 DHCP） |
+| `ESP32-P4-3Can-v1.2.1-C5-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + C5 / ETH-M | 双频 Wi-Fi 6 热点（无 C5 时自动回退有线 ETH + 内置 DHCP） |
+
+---
+
+## 界面预览
+
+| 首页总览 | 日常行车辅助 | 座舱加热示意图 |
+| :---: | :---: | :---: |
+| <img src="./docs/screenshots/home.png" width="240" alt="首页总览"/> | <img src="./docs/screenshots/ap.png" width="240" alt="日常行车辅助"/> | <img src="./docs/screenshots/climate.png" width="240" alt="座舱加热"/> |
+
+| 热管理回路与芯片温度 | 三路总线诊断与自检 |
+| :---: | :---: |
+| <img src="./docs/screenshots/thermal.png" width="240" alt="热管理"/> | <img src="./docs/screenshots/bus.png" width="240" alt="三路总线诊断"/> |
 
 ---
 
@@ -80,7 +93,7 @@
 
 ### 方式二：macOS 命令行一键刷写
 ```bash
-python3 tools/flash_mac.py --target rev3   # C6 Rev3；可选 --target rev1 或 --target c5
+python3 tools/flash_mac.py --target rev3   # C6 Rev3；可选 --target rev1 / --target c5 / --target c5rev1
 ```
 *（默认分段刷写并保留原有配置；如需清空配置恢复出厂，在末尾加 `--erase`。）*
 
@@ -100,10 +113,11 @@ python3 tools/flash_mac.py --target rev3   # C6 Rev3；可选 --target rev1 或 
 环境依赖：`arduino-cli`、`esp32:esp32` Arduino Core `3.3.12`、Python 3：
 
 ```bash
-python3 tools/build_firmware.py --target rev3   # 编译 C6-WIFI6-ETH-REV3
-python3 tools/build_firmware.py --target rev1   # 编译 C6-WIFI6-ETH-REV1
-python3 tools/build_firmware.py --target c5     # 编译 C5-WIFI6-ETH-REV3
-python3 tools/build_firmware.py --target all    # 一次编译全部三套
+python3 tools/build_firmware.py --target rev3     # 编译 C6-WIFI6-ETH-REV3
+python3 tools/build_firmware.py --target rev1     # 编译 C6-WIFI6-ETH-REV1
+python3 tools/build_firmware.py --target c5       # 编译 C5-WIFI6-ETH-REV3
+python3 tools/build_firmware.py --target c5rev1   # 编译 C5-WIFI6-ETH-REV1
+python3 tools/build_firmware.py --target all      # 一次编译全部四套
 ```
 
 ---
