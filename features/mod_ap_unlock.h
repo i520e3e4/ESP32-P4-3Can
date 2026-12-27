@@ -27,6 +27,16 @@ public:
     return true;
   }
 
+  void startBootBurst(uint32_t nowMs) {
+    if (!gConfig.cfg.driveEnabled() || !gConfig.cfg.fastBootRestore || !gConfig.hasValid331Snapshot()) return;
+    _bootSnapFired    = true;
+    _bootBurstUntilMs = nowMs + 3000U;
+    _last331BurstMs   = nowMs;
+    if (gCan.sendBootSnapshot331(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U)) {
+      tx331Count++;
+    }
+  }
+
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
     if (!gConfig.cfg.modelConfirmed) {
       _reinforce3FDPending = false;
@@ -109,6 +119,23 @@ public:
       return;
     }
 
+    // Cold-boot 3s 100ms suppression window (non-D/N/R only), active even before first CHASSIS RX,
+    // then auto-reverts to pure follow-on-RX mode.
+    if (_bootBurstUntilMs != 0) {
+      if (int32_t(nowMs - _bootBurstUntilMs) >= 0 || !gConfig.cfg.driveEnabled() || !isNonDrivingGear()) {
+        _bootBurstUntilMs = 0;
+      } else if (nowMs - _last331BurstMs >= 100U) {
+        _last331BurstMs = nowMs;
+        if (gState.f331_apTier.valid) {
+          send331Override(gState.f331_apTier.data, gState.f331_apTier.dlc, 0x12U);
+        } else if (gConfig.hasValid331Snapshot()) {
+          if (gCan.sendBootSnapshot331(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U)) {
+            tx331Count++;
+          }
+        }
+      }
+    }
+
     bool chassisFresh = gState.isRoleFresh(BUS_CHASSIS, nowMs);
     _chassisWasFresh = chassisFresh;
     if (!chassisFresh) {
@@ -127,20 +154,6 @@ public:
           if (gCan.sendFrame(BUS_CHASSIS, 0x3FD, out, 8)) {
             tx3FDCount++;
           }
-        }
-      }
-    }
-
-    // Cold-boot 3s 100ms suppression window (non-D/N/R only), then auto-reverts to pure follow-on-RX
-    if (_bootBurstUntilMs != 0) {
-      if (int32_t(nowMs - _bootBurstUntilMs) >= 0 || !gConfig.cfg.driveEnabled() || !isNonDrivingGear()) {
-        _bootBurstUntilMs = 0;
-      } else if (nowMs - _last331BurstMs >= 100U) {
-        _last331BurstMs = nowMs;
-        if (gState.f331_apTier.valid) {
-          send331Override(gState.f331_apTier.data, gState.f331_apTier.dlc, 0x12U);
-        } else if (gConfig.hasValid331Snapshot()) {
-          send331Override(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U);
         }
       }
     }

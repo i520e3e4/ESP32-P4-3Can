@@ -192,6 +192,33 @@ public:
     return false;
   }
 
+  // Boot-time immediate 0x331 send before first CHASSIS RX arrives.
+  // Uses single-shot (ss=1) when bus isn't fresh yet so an asleep/unplugged bus never hits Bus-Off.
+  bool sendBootSnapshot331(const uint8_t* src, uint8_t dlc, uint8_t targetLow6) {
+    if (!_ready || maintenance || !gConfig.ready || !gConfig.cfg.driveEnabled() ||
+        !src || dlc < 6 || dlc > 8) return false;
+    const uint8_t port = roleToPhysPort(_profile, BUS_CHASSIS);
+    if (!_installed[port] || gState.bus[BUS_CHASSIS].busOff) return false;
+    uint8_t out[8] = {0};
+    memcpy(out, src, dlc);
+    out[0] = static_cast<uint8_t>((src[0] & 0xC0U) | (targetLow6 & 0x3FU));
+    const bool fresh = gState.isRoleFresh(BUS_CHASSIS, millis());
+    if (fresh) return sendRoleFrame(BUS_CHASSIS, 0x331, out, dlc);
+    twai_message_t msg = {};
+    msg.identifier = 0x331;
+    msg.data_length_code = dlc;
+    msg.ss = 1; // Single-shot before first RX: safe on asleep/unplugged bus
+    memcpy(msg.data, out, dlc);
+    if (twai_transmit_v2(_handles[port], &msg, 0) != ESP_OK) return false;
+    auto& echo = _echo[BUS_CHASSIS].slots[_echo[BUS_CHASSIS].index++ % 12];
+    echo.id = 0x331;
+    echo.dlc = dlc;
+    echo.ms = millis();
+    memcpy(echo.data, out, dlc);
+    ++gState.bus[BUS_CHASSIS].txFrames;
+    return true;
+  }
+
   // Only the current BODY comfort input can be answered.
   bool requestHeat(uint32_t id, const uint8_t (&data)[8]) {
     if (!canRequestHeat() || !_current || _current->identifier != id ||
