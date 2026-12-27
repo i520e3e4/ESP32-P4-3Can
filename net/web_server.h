@@ -53,7 +53,7 @@ private:
       else pos=bytes[i]==uint8_t(tag[0]) ? 1 : 0;
     }
   }
-  static constexpr char signTag[]="P4_SIGN=\xCF\x803.14";
+  static constexpr char signTag[]="P4_SIGN=\xCF\x80" "3.14";
   static constexpr char boardTag[]="P4_TARGET=" P4_BUILD_VARIANT;
 #endif
   VehicleState _view;
