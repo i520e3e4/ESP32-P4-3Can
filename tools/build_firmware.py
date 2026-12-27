@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
-TARGETS = {"rev3": "C6-ETH-REV3", "rev1": "C6-ETH-REV1", "c5": "C5-WIFI6-REV3"}
+TARGETS = {"rev3": "C6-WIFI6-ETH-REV3", "rev1": "C6-WIFI6-ETH-REV1", "c5": "C5-WIFI6-ETH-REV3"}
 BOOT, TABLE, NVS, OTA_DATA, APP = 0x2000, 0x8000, 0x9000, 0xE000, 0x10000
 APP_SIZE = 0x300000
 
