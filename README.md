@@ -1,62 +1,113 @@
-# ESP32-P4-3Can v1.1.2
+# ESP32-P4-3Can
 
-v1.1.2 更新首页车辆图片，固定显示 Model Y，内嵌 Model 3 备用图。座舱加热光晕、座椅挡位显示和功能范围与 v1.1.1 一致。
+<p align="center">
+  <strong>English</strong> | <a href="./README.zh-CN.md">简体中文</a>
+</p>
 
-本次构建目标为 **ESP32-P4 + C6 / ETH Rev3**。已做源码对照和主机离线测试，未接入板卡、车辆或手机召唤会话。这是供隔离台架验证的版本。涉及 BODY 总线请求的功能仍需硬件验证。
+A clean-room, 3-channel Tesla CAN gateway firmware for **ESP32-P4** (C6 Wi-Fi 6 / C5 Wi-Fi 6 / RMII Ethernet fallback), featuring a mobile-first dark UI, zero-reboot daily driving assists, thermal & chip temperature telemetry, pre-install wiring self-test, and live bus-mismatch protection.
 
-## 连接和升级
+> **⚠️ DISCLAIMER & RISK WARNING — READ BEFORE USE**
+>
+> This project is provided strictly for **educational, automotive research, and isolated bench-testing purposes**.
+>
+> 1. **Vehicle Safety**: Connecting third-party hardware to a vehicle's CAN bus or injecting/modifying CAN frames may cause unexpected vehicle behavior, warning alerts, or loss of driver-assistance features. **Never rely on unofficial modifications on public roads; always keep your hands ready and remain in full control of the vehicle.**
+> 2. **Warranty & Account Risk**: Enabling tier overrides (`0x331` / 2+2 EAP) or modifying CAN signals may **void your manufacturer warranty** and carries a risk of **automaker backend detection, VIN flagging, or feature suspension/bans**.
+> 3. **Legal Compliance**: You are solely responsible for ensuring compliance with all applicable local traffic laws and vehicle modification regulations.
+> 4. **No Warranty**: This software is provided **"AS IS"**, without warranty of any kind, express or implied. By flashing or using this firmware, you assume **100% of all risks and consequences**. The author accepts no liability for any direct or indirect damages, vehicle faults, accidents, or losses.
 
-连接设备热点后直接打开 [管理页](http://192.168.4.1/)，无需管理账号或二次登录。默认热点名为 `ESP32-P4-3CAN`。有线回退模式使用相同地址。可以访问设备网络的客户端都能修改设置和上传固件，请仅连接可信设备并设置独立的热点密码。
+---
 
-- 选择对应板型的 `.OTA.bin` 升级，保留设置时保持“升级后恢复默认设置”关闭。完整的 `.FULLFLASH.merged.bin` 供有线工具使用。项目的有线工具默认分段更新并保留 NVS，整片覆盖或擦除会丢失设置。
-- 沿用旧版本已保存的有效热点名、8 至 32 字节密码和隐藏设置。如果以前保存了旧版默认密码，升级后仍请及时修改。首次使用、没有有效旧密码或恢复出厂后，设备生成 16 位随机热点密码。使用 USB 串口以 115200 波特率查看 `Setup Wi-Fi password`。网页修改网络设置时密码留空会保留当前密码。
-- v1.0.10 的车型、引脚、外观、预热目标及行车偏好按旧键迁移。v1.1.0 记录存在时优先迁移其中的硬件、网络、外观和目标温度。旧网页提醒不会转为控制开关。已被旧版清除的偏好无法还原。首次迁移后辅助增强默认关闭，驾驶子项的选择可保留。
-- 车型未确认时总线不启动。变更车型或引脚时关闭辅助增强并重启。读到无法解析的新格式设置或存储初始化失败时，固件保留原记录，停止初始化网络和总线，串口显示 `Settings unavailable`。
+## Supported Hardware (v1.2.1)
 
-## 辅助增强与原车状态
+All images are built with `16MB` partition layout (`app3M_fat9M_16MB`), universally compatible with both **16MB and 32MB** ESP32-P4 boards:
 
-首页四项依次为辅助增强、免接管、自动变道、电池预热。“行车与变道辅助”首项和首页共用同一个总开关。已移除 2+2 和 3+3 选择。
+| Release Image | Target Hardware | Connectivity |
+| --- | --- | --- |
+| `ESP32-P4-3Can-v1.2.1-C6-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + ESP32-C6 / ETH-M | Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
+| `ESP32-P4-3Can-v1.2.1-C6-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + ESP32-C6 / ETH-M | Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
+| `ESP32-P4-3Can-v1.2.1-C5-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + ESP32-C5 | Dual-band Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
 
-| 项目 | 当前固件行为 |
-| --- | --- |
-| 辅助增强 | 只决定已选驾驶子项能否生效。关闭立即取消当前行车请求并保留选择，网页和后台都拒绝修改子项。再次打开会使用上次保存的选择。若关闭时保存失败，本次仍会立即停用，重启后可能读取上次保存的开关状态。 |
-| 踏板响应、AP 自动舒适、急刹双闪 | 受总开关管理。两个页面的自动舒适开关同步。退出辅助驾驶后按已保存的踏板设置处理，选择原厂则停止请求。急刹请求需要有效 D 挡、车速与无冲突的制动状态。 |
-| 电池预热、方向盘与座椅加热 | 独立于辅助增强。需手动开启，重启或连接重置时停止请求。加热支持程度及反馈由原车决定。 |
-| 维护模式 | 独立于辅助增强。手动确认后复核有效 P 挡、零车速和 BODY 在线状态。提交成功只表示网关已提交请求。 |
-| 普通 AP 与 NOA | 分别显示原车状态。无有效输入或数据过期显示未知。网页断线会清除激活显示。 |
-| 85 m 召唤、免接管、自动变道 | 本固件未启用，首页中间两个入口灰显。没有用同名网页提醒替换这些功能。召唤距离由车辆决定。 |
+---
 
-## 两项故障的核查结论
+## Key Features
 
-v1.0.10 的远距选项同时影响地区、地图和辅助配置，网页没有来自车辆的召唤距离确认。关闭远距也不会撤销其他已选配置。这个组合可能影响原车判断，缺少当时的车辆记录，无法确定“靠近车辆”的唯一原因，也未验证 85 m 可用。
+### 1. Daily Driving Assists (Zero Reboot · No `0x331` Override Required)
+- **Hands-On Nag Relief**: Gentle torque pulse only while Autosteer is active and speed > 0; yields immediately on driver steering input.
+- **Blinker Auto Lane Change (Basic AP)**: Enables turn-signal lane change (`0x293`) during active basic AP.
+- **Manual Lane-Change Auto-Resume**: Automatically re-engages Autosteer after manual blinker lane change once steering stabilizes.
+- **Cabin DMS Alert Suppression**: Suppresses cabin camera attention alerts during active AP (`0x3FD` mux 1).
+- **Traffic Light & Stop Sign Control (TLSSC)**: Active only in basic AP with built-in always-on Highway (`0x238`) and NOA (`apState == 5`) safety auto-release.
+- **Pedal Response & Auto-Chill on AP**: Select Chill / Standard / Sport pedal map (`0x334`) or auto-switch to Chill while AP is engaged.
+- **Emergency Brake Light Strobe**: Triggers dynamic brake light strobe (`0x3E9`) under hard braking in Drive.
+- **1-Second High-Beam Strobe**: Pull left stalk for 1s to start ~7.1 Hz high-beam strobe immediately (continues after release, flick again to stop, 10s safety auto-stop; normal flash & high/low toggle unaffected).
 
-旧版在普通 AP 激活前，可能因辅助等级联动、渲染、监测设置或旧缓存发送配置。v1.1.2 不向车辆写入这些配置，不执行启动回放或延迟重发，也不尝试恢复其他版本已写入车辆的历史配置。即使网关离线测试没有发现干扰，仍无法从合成输入证明车辆能接通 AP。
+### 2. Enhanced Assist (`2+2` EAP · Independent Menu with Risk Warning)
+- **Park-Only `0x331` Follow-on-RX**: Preserves genuine vehicle `0x331` DLC (6 bytes) and upper bits (`orig & 0xC0`), overriding only the lower 6 bits to `0x12` in non-driving gears (`P`) for stable, zero-reboot Park operation.
+- **NOA Auto-Blinker** & **Extended Road Visualization** (pure visualization bit 37 with AP pause guard).
 
-原版的三个模块文件 `mod_ap_unlock.h`、`mod_nag.h`、`mod_lane_ap.h` 已按精简版提交 `12a1212` 保留在源码中，未纳入本次编译或验证。本固件不提供辅助等级与选装解锁、监测屏蔽、模拟驾驶员操作、自动重挂、红绿灯及渲染覆盖。当前编译入口见 [feature_hub.h](features/feature_hub.h)。
+### 3. Cabin Heating, Battery Preheat & Thermal Telemetry
+- **Interactive Cabin Cutaway UI**: View stock steering wheel & seat heating levels, or enable custom override per seat/wheel (auto-resets to stock on disconnect/reboot).
+- **Battery Preconditioning**: Configurable target temperature (`25–45 °C`) with measured BMS mean temp gate, 45s feedback timeout, and 30-minute safety cap.
+- **Thermal Loop Schematic & Chip Temps**: Live Octovalve / coolant loop diagram plus MCU CPU/PCB (`0x353`), AP SoC (`0x5E9`/`0x3FC`/`0x499`), BMS, PCS, inverter, and oil pump temperatures.
+- **One-Tap Service Mode**: Park-verified `0x339` service mode trigger.
 
-## 总线与热管理
+### 4. Wiring Safety & Diagnostics
+- **Pre-Install Bench Self-Test**: While powered via USB only (unplugged from car), runs an 80 µs transceiver check to catch **CANH/CANL shorts**, stuck-low buses, or unpowered/miswired transceivers. Automatically hides & locks once live car traffic is detected.
+- **Live Bus-Mismatch Detection & Auto-Lock**: Fingerprints exclusive `BODY` / `CHASSIS` / `PARTY` IDs to detect swapped harnesses, immediately displaying which channels are swapped and **locking all CAN TX to zero**.
+- **4-Color Header Status Dots**: Green (online), Amber (bus swap / RX error `≥ 32` / TX error `≥ 96`), Red (`Bus-Off` / self-test fault), Gray (asleep / silent lock).
+- **Recessive TX Idle Guard**: Unconfigured boards drive CAN TX pins `HIGH` (recessive) before vehicle profile confirmation so transceivers never pull vehicle buses dominant.
 
-| 物理通道 | 默认 TX | 默认 RX | 常规 3/Y | Model YL |
+---
+
+## Default CAN Pinout & Bus Roles
+
+| Physical Port | Default TX | Default RX | Standard 3/Y / Highland / Juniper | Model YL (Swapped) |
 | --- | --- | --- | --- | --- |
-| CAN 1 | GPIO 20 | GPIO 21 | BODY | CHASSIS |
-| CAN 2 | GPIO 22 | GPIO 23 | CHASSIS | BODY |
-| CAN 3 | GPIO 26 | GPIO 27 | PARTY | PARTY |
+| CAN 1 | GPIO 20 | GPIO 21 | `BODY` | `CHASSIS` |
+| CAN 2 | GPIO 22 | GPIO 23 | `CHASSIS` | `BODY` |
+| CAN 3 | GPIO 26 | GPIO 27 | `PARTY` | `PARTY` |
 
-- 三路使用 500 kbit/s，CHASSIS 和 PARTY 使用硬件监听模式。BODY 支持上表中已启用的车身请求。总线静默超过 3 秒、故障和恢复、进入升级或重启时，清理实时数据及未结束的请求。
-- 电池预热目标为 25 至 45 °C，默认 35 °C。启动需要本次 BODY 会话至少 15 秒、超过 1,000 帧、有效行程与温控数据、低于目标的实测均温。估算均温仅供展示。达到目标、相关数据失效、连续 30 秒无有效反馈或请求满 30 分钟时停止。网页分别展示网关请求、车端功率请求和实际反馈。
-- 写接口仅接受 POST 和网页自动提供的请求头。该请求头不提供身份验证。OTA 检查项目、板型、镜像头和长度，构建工具检查分区布局和摘要。兼容性检查不验证固件发布者身份。
+All buses run at **500 kbps** with a 3-second silence timeout (zero TX when vehicle sleeps).
 
-## 构建与离线验证
+---
 
-需要 Arduino CLI、ESP32 Arduino Core 3.3.12、Python 3、Clang++ 和 Node.js。构建时自动打包网页，输出到 `dist/`。仅运行主机回归时可省略 `--firmware rev3`。
+## Flashing & First-Time Setup
+
+### Option A: Browser Flasher (Windows / macOS / Linux)
+1. Connect the ESP32-P4 board via USB-C.
+2. Open [Espressif esptool-js](https://espressif.github.io/esptool-js/) in Chrome/Safari.
+3. Click **Connect**, select your board's serial port, add the matching `.FULLFLASH.merged.bin`, set Flash Address to **`0x0`**, and click **Program**.
+
+### Option B: macOS CLI Helper
+```bash
+python3 tools/flash_mac.py --target rev3   # or --target rev1 / --target c5
+```
+*(Add `--erase` for a full flash wipe. By default `flash_mac.py` preserves existing NVS settings.)*
+
+### Connecting to the Web Dashboard
+- **Wi-Fi AP (Default)**: SSID `ESP32-P4-3CAN`, Password `12345678` (change it in **Wi-Fi Settings** after first login; hidden SSID is supported).
+- **Wired Ethernet Fallback (ETH-M)**: Plug an Ethernet cable directly into your laptop/phone; the built-in DHCP server automatically assigns `192.168.4.2–20` (no manual IP setup required).
+- Open **`http://192.168.4.1/`**, select your **Vehicle Architecture**, and save.
+
+### Wireless OTA Updates (Future `v1.2.x` Releases)
+- Upload the matching `.OTA.bin` in **Firmware Update (OTA)** — verification checks embedded binary tags (`P4_SIGN=π3.14` + board target), so renamed `.bin` files still work while wrong-board images are safely rejected.
+- During OTA in Park, `BODY`/`PARTY` drivers pause while `CHASSIS` keeps `0x331` alive to prevent MCU mid-upload reboots; the web page automatically probes reconnect and returns to the home screen once reboot finishes.
+
+---
+
+## Building from Source
+
+Requires `arduino-cli`, `esp32:esp32` Arduino Core `3.3.12`, and Python 3:
 
 ```bash
-python3 -B tools/build_firmware.py --target rev3
-python3 -B tests/run.py --firmware rev3
-python3 -B tests/browser.py
-python3 -B tools/flash_mac.py --target rev3 --dry-run
+python3 tools/build_firmware.py --target rev3   # C6-WIFI6-ETH-REV3
+python3 tools/build_firmware.py --target rev1   # C6-WIFI6-ETH-REV1
+python3 tools/build_firmware.py --target c5     # C5-WIFI6-ETH-REV3
+python3 tools/build_firmware.py --target all    # Build all 3 targets
 ```
 
-当两个工程目录相邻时，可使用 `python3 -B tests/run.py --firmware rev3 --reference ../P4Can` 比较两个项目对相同 AP 状态与车速样本的判定。仅主机对照测试会读取参考项目。浏览器检查使用临时 Chrome 配置和离线页面，可通过环境变量 `CHROME` 指定浏览器路径。
+---
 
-验证覆盖配置迁移、总开关联动、报文边界与过期、模拟总线记录、网页请求、异常和 OTA 模拟写入。测试结果与镜像摘要同放在 `dist/`。这些结果不包含物理接线和时序、车辆是否接受请求、普通 AP 接通或实际召唤距离。
+## License
+
+Released under the [MIT License](./LICENSE).
