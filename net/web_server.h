@@ -43,9 +43,9 @@ private:
   size_t _received=0;
   static constexpr size_t appCapacity=0x300000;
 #ifdef P4_BUILD_VARIANT
-  // Detect a renamed project or board image before Update selects the new
-  // partition. This is a compatibility check, not a signature.
-  size_t _namePos=0, _targetPos=0;
+  // Detect a non-matching brand signature (π3.14) or board image (C5/C6/Rev1/Rev3) inside the binary
+  // before Update selects the new partition, independent of filename.
+  size_t _signPos=0, _targetPos=0;
   template<size_t N>
   static void scanTag(const char (&tag)[N], size_t& pos, const uint8_t* bytes, size_t n) {
     for (size_t i=0; i<n && pos<N; ++i) {
@@ -53,7 +53,7 @@ private:
       else pos=bytes[i]==uint8_t(tag[0]) ? 1 : 0;
     }
   }
-  static constexpr char projectTag[]=FW_NAME;
+  static constexpr char signTag[]="P4_SIGN=\xCF\x803.14";
   static constexpr char boardTag[]="P4_TARGET=" P4_BUILD_VARIANT;
 #endif
   VehicleState _view;
@@ -494,12 +494,10 @@ private:
       if (_uploadOpen || maintenance) return stopUpload("请一次上传一个固件");
       _otaErr="";
       _received=0;
-      if (up.name!="firmware" || !up.filename.endsWith(".OTA.bin"))
-        return stopUpload("请选择对应板卡的 .OTA.bin 文件");
+      if (up.name!="firmware" || !up.filename.endsWith(".bin"))
+        return stopUpload("请选择有效的 .bin 升级固件文件");
 #ifdef P4_BUILD_VARIANT
-      _namePos=_targetPos=0;
-      if (!up.filename.endsWith("-" P4_BUILD_VARIANT ".OTA.bin"))
-        return stopUpload("固件名称与当前板卡不匹配");
+      _signPos=_targetPos=0;
 #endif
       pauseRequests(true);
       _uploadOpen=true;
@@ -509,7 +507,7 @@ private:
       if (up.status==UPLOAD_FILE_ABORTED) return stopUpload("上传已中断");
       if (up.status==UPLOAD_FILE_WRITE) {
 #ifdef P4_BUILD_VARIANT
-        scanTag(projectTag,_namePos,up.buf,up.currentSize);
+        scanTag(signTag,_signPos,up.buf,up.currentSize);
         scanTag(boardTag,_targetPos,up.buf,up.currentSize);
 #endif
         if (_fileComplete || up.currentSize>appCapacity-_received)
@@ -545,8 +543,12 @@ private:
       return reply(400,_otaErr.length() ? _otaErr.c_str() : "未接收到固件");
     }
 #ifdef P4_BUILD_VARIANT
-    if (_namePos!=sizeof(projectTag) || _targetPos!=sizeof(boardTag)) {
-      stopUpload("固件缺少匹配的项目或板型标记，未重启");
+    if (_signPos!=sizeof(signTag)) {
+      stopUpload("固件签名校验失败（非 π3.14 固件），未重启");
+      return reply(400,_otaErr.c_str());
+    }
+    if (_targetPos!=sizeof(boardTag)) {
+      stopUpload("固件板型校验失败（C5/C6/Rev1/Rev3 不匹配），未重启");
       return reply(400,_otaErr.c_str());
     }
 #endif

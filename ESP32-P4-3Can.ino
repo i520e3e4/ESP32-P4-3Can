@@ -74,6 +74,7 @@ void setup() {
   gNet.begin();
   gWeb.begin();
 #ifdef P4_BUILD_VARIANT
+  Serial.println("P4_SIGN=\xCF\x803.14");
   Serial.println("P4_TARGET=" P4_BUILD_VARIANT);
 #endif
   Serial.printf("[%s v%s] Ready | Net=%s IP=%s\n", FW_NAME, FW_VERSION,

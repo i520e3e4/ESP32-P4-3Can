@@ -2171,8 +2171,8 @@ function uploadOta(inp) {
   if (!file) return;
   const st = $('otaStatus');
   if (IS_LOCAL_PREVIEW) { st.textContent='预览模式不上传固件'; return; }
-  if (!file.name.endsWith('.OTA.bin') || !file.size) {
-    st.textContent='请使用与当前板卡匹配的 .OTA.bin 固件文件';
+  if (!file.name.endsWith('.bin') || !file.size) {
+    st.textContent='请选择有效的 .OTA.bin 固件文件';
     return;
   }
   const wipe = $('swOtaWipe').classList.contains('on');

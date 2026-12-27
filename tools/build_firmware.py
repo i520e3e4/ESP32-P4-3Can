@@ -71,6 +71,8 @@ def validate_fullflash(raw: bytes, version: str, variant: str) -> int:
     if b"ESP32-P4-3Can\0" not in app or b"\0" + version.encode() + b"\0" not in app:
         raise ValueError("Firmware identity or version mismatch")
     # Legacy v1.0.x builds did not embed a board identifier.
+    if b"P4_SIGN=\xcf\x803.14\0" not in app:
+        raise ValueError("Missing π3.14 firmware signature tag")
     tag = b"P4_TARGET=" + variant.encode() + b"\0"
     if tag not in app and (b"P4_TARGET=" in app or not version.startswith("1.0.")):
         raise ValueError(f"Board marker does not match {variant}")
