@@ -1350,7 +1350,7 @@ button:disabled { cursor: default; }
       </div>
 
       <div class="sec-label">Wi-Fi 热点参数配置</div>
-      <div class="c-desc" style="margin:0 4px 12px">连接设备 Wi-Fi 后可直接访问管理页面。首次使用或恢复出厂设置后，请从 USB 串口查看随机生成的热点密码。</div>
+      <div class="c-desc" style="margin:0 4px 12px">连接设备 Wi-Fi 后可直接访问管理页面。默认热点密码为 12345678，建议连接后自行修改。</div>
       <div class="card-block">
         <div class="field-row">
           <label>热点名称</label>
@@ -1394,7 +1394,7 @@ button:disabled { cursor: default; }
         <div class="ctrl-row" style="padding:12px 0 14px;margin-bottom:12px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
           <div>
             <div class="c-title">升级后恢复默认设置</div>
-            <div class="c-desc">开启后将清空设置。重启后，请从 USB 串口读取新热点密码。</div>
+            <div class="c-desc">开启后将清空设置，重启后热点密码恢复为默认 12345678。</div>
           </div>
           <button id="swOtaWipe" class="tswitch" role="switch" aria-checked="false" aria-label="升级后恢复默认设置" onclick="setSw(this.id,!this.classList.contains('on'))"></button>
         </div>
@@ -1738,7 +1738,7 @@ let generation = 0;
 let rebootPending = false;
 let editingTarget = false;
 const MOCK_STATE = {
-  ver: "1.1.16", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
+  ver: "1.1.17", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
   serviceReady: 1, basicAp: 0, apRaw: 2, strobe: 0, effPedal: -1,
   bValid: 1, bMeasured: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   bRequestValid: 1, bRequested: 0, bHeatValid: 1, bReason: "仅演示，不向车辆发送请求",
@@ -1882,7 +1882,7 @@ async function postConfig(url, params, success, verify) {
     });
     if (data.reboot) {
       waitForRestart(params.pass ? '网关重启中，请用新密码重新连接热点' :
-        params.action==='reset' ? '网关重启中，请从 USB 串口读取新密码' : '网关重启中，请稍候');
+        params.action==='reset' ? '网关重启中，请使用默认密码 12345678 重连热点' : '网关重启中，请稍候');
       return true;
     }
     if (!verify) {
@@ -2085,7 +2085,6 @@ function saveWifiConfig() {
   const pass = $('passInp').value;
   const bytes = s => new TextEncoder().encode(s).length;
   if (!ssid || bytes(ssid)>32) { showToast('热点名称应为 1 到 32 字节'); return; }
-  if (pass==='12345678') { showToast('请设置其他热点密码'); return; }
   if (pass && (bytes(pass)<8 || bytes(pass)>32)) { showToast('密码应为 8 到 32 字节'); return; }
   const params = {ssid, wfHide:pendingWfHide};
   if (pass) params.pass = pass;
@@ -2131,7 +2130,7 @@ function savePinConfig() {
 function askSysAction(action) {
   const reset = action === 'reset';
   openModal(reset ? '恢复出厂设置' : '重启网关',
-    reset ? '全部设置将清空，重启后需从 USB 串口读取新密码。' : '重启期间连接会短暂中断。',
+    reset ? '全部设置将清空，重启后热点密码将恢复为 12345678。' : '重启期间连接会短暂中断。',
     reset ? '确认重置' : '立即重启', reset, () => {
       if (IS_LOCAL_PREVIEW) { showToast('预览模式不会执行重启或重置'); return; }
       return postConfig('/api/sys',{action},'网关已确认请求');
@@ -2150,7 +2149,7 @@ function uploadOta(inp) {
   }
   const wipe = $('swOtaWipe').classList.contains('on');
   const msg = '请确认 ' + file.name + ' 与板卡匹配，升级过程中保持供电。' +
-              (wipe ? '此次会清空设置，重启后请从 USB 串口读取新密码。' : '');
+              (wipe ? '此次会清空设置，重启后热点密码将恢复为 12345678。' : '');
   openModal('确认固件升级',msg,'开始升级',wipe,() => {
     if (!beginWrite()) return;
     $('otaTrack').style.display = 'block';
@@ -2162,7 +2161,7 @@ function uploadOta(inp) {
       writing=false;
       $('swOtaWipe').disabled=ok || reboot;
       st.textContent=message;
-      if (ok) waitForRestart(wipe ? '升级已确认，请从 USB 串口读取新密码' : '升级已确认，正在重启网关');
+      if (ok) waitForRestart(wipe ? '升级已确认，请用默认密码 12345678 重连热点' : '升级已确认，正在重启网关');
       else if (reboot) waitForRestart(message);
       else { fill.style.width='0%'; showToast(message); }
     };

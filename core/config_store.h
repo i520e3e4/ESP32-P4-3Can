@@ -81,7 +81,7 @@ struct AppConfig {
       canRx[i] = DEFAULT_CAN_RX[i];
     }
     strlcpy(wifiSsid, "ESP32-P4-3CAN", sizeof(wifiSsid));
-    memset(wifiPass,0,sizeof(wifiPass));
+    strlcpy(wifiPass, "12345678", sizeof(wifiPass));
     wifiHidden = false;
     initialPassword = false;
     assist = false;
@@ -211,7 +211,7 @@ public:
         cfg.brakeStrobeMode  = p.getUChar("brk_st", cfg.brakeStrobeMode);
       }
     }
-    if (!cfg.wifiPass[0]) makeInitialPassword(cfg);
+    if (!cfg.wifiPass[0]) strlcpy(cfg.wifiPass, "12345678", sizeof(cfg.wifiPass));
     if (cfg.profile >= PROFILE_COUNT || !validCanPins(cfg.canTx,cfg.canRx)) {
       cfg.profile=PROFILE_LEGACY_3Y;
       cfg.modelConfirmed=false;

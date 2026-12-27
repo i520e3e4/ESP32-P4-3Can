@@ -428,7 +428,7 @@ private:
         next.wifiHidden=n;
       } else if (key=="ssid" && val.length()>0 && val.length()<=32) {
         strlcpy(next.wifiSsid,val.c_str(),sizeof(next.wifiSsid));
-      } else if (key=="pass" && val.length()>=8 && val.length()<=32 && val!="12345678") {
+      } else if (key=="pass" && val.length()>=8 && val.length()<=32) {
         memset(next.wifiPass,0,sizeof(next.wifiPass));
         strlcpy(next.wifiPass,val.c_str(),sizeof(next.wifiPass));
         next.initialPassword=false;
@@ -436,7 +436,7 @@ private:
                  key[2]>='0' && key[2]<='2' && parseNumber(val.c_str(),0,54,n)) {
         (key[0]=='t' ? next.canTx : next.canRx)[key[2]-'0']=n;
         next.assist=false;
-      } else return reply(400,"参数错误，密码不能使用旧默认值");
+      } else return reply(400,"参数错误，请检查无线密码或引脚设置");
     }
     if (!ConfigStore::valid(next)) return reply(400,"请检查引脚重复、保留引脚、网络与车型配置");
     if (_srv.args()==1 && _srv.hasArg("skin")) {
