@@ -2,6 +2,11 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <ETH.h>
+#include <esp_netif.h>
+#include <esp_netif_net_stack.h>
+#include <dhcpserver/dhcpserver.h>
+#include <dhcpserver/dhcpserver_options.h>
+#include <lwip/tcpip.h>
 #include "../core/board_config.h"
 #include "../core/config_store.h"
 
@@ -64,6 +69,24 @@ public:
     if (ethStarted) {
       // Configure static IP 192.168.4.1 AFTER ETH.begin() initializes esp_netif
       ETH.config(localIp, gateway, subnet);
+      // Start built-in DHCP server on ETH so direct cable connections auto-obtain 192.168.4.x
+      esp_netif_t* en = ETH.netif();
+      struct netif* lwipNetif = en ? static_cast<struct netif*>(esp_netif_get_netif_impl(en)) : nullptr;
+      if (lwipNetif) {
+        LOCK_TCPIP_CORE();
+        if (!_ethDhcps) _ethDhcps = dhcps_new();
+        if (_ethDhcps) {
+          dhcps_lease_t lease = {};
+          lease.enable = true;
+          IP4_ADDR(&lease.start_ip, 192, 168, 4, 2);
+          IP4_ADDR(&lease.end_ip,   192, 168, 4, 20);
+          dhcps_set_option_info(_ethDhcps, REQUESTED_IP_ADDRESS, &lease, sizeof(lease));
+          ip4_addr_t srvIp;
+          IP4_ADDR(&srvIp, 192, 168, 4, 1);
+          dhcps_start(_ethDhcps, lwipNetif, srvIp);
+        }
+        UNLOCK_TCPIP_CORE();
+      }
       activeMode = NET_MODE_ETH;
     } else {
       activeMode = NET_MODE_NONE;
@@ -89,6 +112,9 @@ public:
     if (activeMode == NET_MODE_ETH)     return ETH.linkUp() ? 1 : 0;
     return 0;
   }
+
+private:
+  dhcps_t* _ethDhcps = nullptr;
 };
 
 extern NetManager gNet;

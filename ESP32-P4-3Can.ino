@@ -46,6 +46,10 @@ static void canRealtimeTask(void*) {
 void setup() {
   runtimeMutex = xSemaphoreCreateMutex();
   if (!runtimeMutex || !gConfig.begin()) {
+    for (uint8_t i = 0; i < BUS_COUNT; ++i) {
+      pinMode(DEFAULT_CAN_TX[i], OUTPUT);
+      digitalWrite(DEFAULT_CAN_TX[i], HIGH);
+    }
     Serial.begin(115200);
     Serial.println("Settings unavailable. CAN and network disabled.");
     return;
@@ -56,6 +60,14 @@ void setup() {
     if (xTaskCreatePinnedToCore(canRealtimeTask,"can_rt",8192,nullptr,5,nullptr,1)!=pdPASS) {
       Serial.begin(115200);
       Serial.println("CAN task unavailable. No vehicle requests.");
+    }
+  } else {
+    // Keep uninitialized CAN TX pins driven HIGH (recessive) so transceivers never pull the vehicle bus dominant
+    for (uint8_t i = 0; i < BUS_COUNT; ++i) {
+      if (gConfig.cfg.canTx[i] >= 0) {
+        pinMode(gConfig.cfg.canTx[i], OUTPUT);
+        digitalWrite(gConfig.cfg.canTx[i], HIGH);
+      }
     }
   }
   Serial.begin(115200);
