@@ -44,7 +44,7 @@ public:
       return;
     }
 
-    // 3. SCCM_leftStalk (0x249, 4B) - Hold PULL 2s to start high-beam strobe immediately,
+    // 3. SCCM_leftStalk (0x249, 4B) - Hold PULL 1s to start high-beam strobe immediately (~7 Hz),
     // keep strobing after release, flick again to stop (10s max safety cap)
     if (id == 0x249 && dlc == 4 && role == BUS_BODY) {
       if (!(gConfig.cfg.apTierMode & 0x10U) || profileIsStalkless(gConfig.cfg.profile)) {
@@ -63,14 +63,14 @@ public:
         }
         if (hb == 1U) {
           if (_hbPullStartMs == 0) _hbPullStartMs = nowMs;
-          else if (nowMs - _hbPullStartMs >= 2000U) {
+          else if (nowMs - _hbPullStartMs >= 1000U) {
             _hbStrobeActive  = true;
             _hbWaitRelease   = true;
             _hbStrobeStartMs = nowMs;
             _hbLastTxMs      = 0;
           }
         } else {
-          _hbPullStartMs = 0; // Normal PUSH toggle or <2s flash: untouched
+          _hbPullStartMs = 0; // Normal PUSH toggle or <1s flash: untouched
         }
       }
       if (_hbStrobeActive) {
@@ -91,11 +91,11 @@ public:
           _hbPullStartMs       = 0;
           return;
         }
-        // Start strobing immediately at 2s (even while still holding PULL), and continue seamlessly after release.
-        // Phase 0 sends OFF (0) so the first visible blink happens right at 2s while high beam is already pulled on.
-        if (nowMs - _hbLastTxMs >= 25U) {
+        // Start strobing immediately at 1s (even while still holding PULL), and continue seamlessly after release.
+        // 70ms half-period (~7.1 Hz) gives crisp fast flashes while staying safely above VCFRONT 0x249 debounce.
+        if (nowMs - _hbLastTxMs >= 15U) {
           _hbLastTxMs = nowMs;
-          const bool flashOn = (((nowMs - _hbStrobeStartMs) / 110U) & 1U) == 1U;
+          const bool flashOn = (((nowMs - _hbStrobeStartMs) / 70U) & 1U) == 1U;
           const uint8_t wantHb = flashOn ? 1U : 0U;
           if (hb != wantHb) {
             uint8_t out[4];

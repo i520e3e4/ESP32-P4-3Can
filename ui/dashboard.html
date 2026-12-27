@@ -1240,10 +1240,10 @@ button:disabled { cursor: default; }
         </div>
         <div id="rowHlStrobe" class="ctrl-row" style="padding:14px 0 0;margin-top:12px;border-top:1px solid var(--border);border-bottom:none">
           <div>
-            <div class="c-title">灯光拨杆长按 2 秒远光爆闪</div>
-            <div class="c-desc">向怀里拉住左侧灯光拨杆满 2 秒立即开始高频远光爆闪，松手后继续保持，再拨一下拨杆立即停止（最长 10 秒自动停）；日常轻拉闪灯与向前推切换远/近光不受干扰</div>
+            <div class="c-title">灯光拨杆长按 1 秒远光爆闪</div>
+            <div class="c-desc">向怀里拉住左侧灯光拨杆满 1 秒立即开始高频远光爆闪（约 7 Hz），松手后继续保持，再拨一下拨杆立即停止（最长 10 秒自动停）；日常轻拉闪灯与向前推切换远/近光不受干扰</div>
           </div>
-          <button id="swHlStrobe" role="switch" aria-label="灯光拨杆长按 2 秒远光爆闪" class="tswitch" onclick="toggleBool('hlStrobe', '远光爆闪')"></button>
+          <button id="swHlStrobe" role="switch" aria-label="灯光拨杆长按 1 秒远光爆闪" class="tswitch" onclick="toggleBool('hlStrobe', '远光爆闪')"></button>
         </div>
       </div>
 
@@ -1738,7 +1738,7 @@ let generation = 0;
 let rebootPending = false;
 let editingTarget = false;
 const MOCK_STATE = {
-  ver: "1.1.17", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
+  ver: "1.1.18", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
   serviceReady: 1, basicAp: 0, apRaw: 2, strobe: 0, effPedal: -1,
   bValid: 1, bMeasured: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   bRequestValid: 1, bRequested: 0, bHeatValid: 1, bReason: "仅演示，不向车辆发送请求",
