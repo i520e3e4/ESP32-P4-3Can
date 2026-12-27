@@ -43,7 +43,8 @@ public:
 
   bool roleReady(BusRole role) const {
     if (role >= BUS_COUNT || !_ready || maintenance || !gConfig.ready ||
-        !gConfig.cfg.modelConfirmed || gConfig.cfg.profile != _profile) return false;
+        !gConfig.cfg.modelConfirmed || gConfig.cfg.profile != _profile ||
+        gState.anyRoleMismatch()) return false;
     for (const auto& status : gState.bus) if (status.busOff) return false;
     return gState.isRoleFresh(role, millis());
   }
@@ -257,6 +258,11 @@ public:
       auto& status = gState.bus[physPortToRole(_profile,port)];
       twai_status_info_t st{};
       const bool ok = twai_get_status_info_v2(_handles[port],&st)==ESP_OK;
+      if (ok) {
+        status.rxErr  = st.rx_error_counter;
+        status.txErr  = st.tx_error_counter;
+        status.busErr = st.bus_error_count;
+      }
       const bool fault = !ok || st.state!=TWAI_STATE_RUNNING;
       if (status.busOff!=fault) invalidate();
       status.busOff = fault;
@@ -264,6 +270,62 @@ public:
       if (st.state==TWAI_STATE_BUS_OFF) twai_initiate_recovery_v2(_handles[port]);
       if (st.state==TWAI_STATE_STOPPED) twai_start_v2(_handles[port]);
     }
+  }
+
+  // Bench pre-install hardware self-test (ONLY allowed when NO vehicle traffic has been observed).
+  // Toggles TX LOW for 80us and checks transceiver RX echo:
+  //   1 = PASS (idle HIGH, dominant LOW)
+  //   2 = FAIL (RX stuck LOW at idle -> bus pulled dominant / short to GND)
+  //   3 = FAIL (RX stayed HIGH on dominant TX -> CANH/CANL shorted together or transceiver/pin fault)
+  bool runBenchSelfTest(String& errMsg) {
+    const uint32_t now = millis();
+    for (uint8_t r = 0; r < BUS_COUNT; ++r) {
+      if (gState.bus[r].rxFrames > 0 || gState.isRoleFresh(static_cast<BusRole>(r), now)) {
+        errMsg = "检测到车辆总线已有报文，请先断开车端插头再执行上车前自检";
+        return false;
+      }
+    }
+    const auto& c = gConfig.cfg;
+    bool wasInstalled[BUS_COUNT] = {};
+    for (uint8_t port = 0; port < BUS_COUNT; ++port) {
+      wasInstalled[port] = _installed[port];
+      if (_installed[port]) {
+        twai_stop_v2(_handles[port]);
+        twai_driver_uninstall_v2(_handles[port]);
+        _handles[port] = nullptr;
+        _installed[port] = false;
+      }
+    }
+
+    for (uint8_t port = 0; port < BUS_COUNT; ++port) {
+      const int8_t tx = c.canTx[port];
+      const int8_t rx = c.canRx[port];
+      const BusRole role = physPortToRole(c.profile, port);
+      uint8_t res = 3;
+      if (tx >= 0 && rx >= 0) {
+        pinMode(rx, INPUT);
+        pinMode(tx, OUTPUT);
+        digitalWrite(tx, HIGH);
+        delayMicroseconds(100);
+        const int idleLvl = digitalRead(rx);
+        if (idleLvl == LOW) {
+          res = 2; // Stuck dominant / pulled low
+        } else {
+          digitalWrite(tx, LOW);
+          delayMicroseconds(80);
+          const int domLvl = digitalRead(rx);
+          digitalWrite(tx, HIGH);
+          res = (domLvl == LOW) ? 1 : 3;
+        }
+      }
+      gState.bus[role].selfTest = res;
+    }
+
+    // Reinstall TWAI drivers if modelConfirmed was already active
+    if (c.modelConfirmed && _rxHook) {
+      begin(_rxHook, _reset);
+    }
+    return true;
   }
 
 private:

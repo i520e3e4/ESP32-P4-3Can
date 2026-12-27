@@ -113,6 +113,7 @@ html, body {
   transition: .25s;
 }
 .bus-dot.ok { background: var(--green); box-shadow: 0 0 6px rgba(34,197,94,0.65); }
+.bus-dot.warn { background: #f59e0b; box-shadow: 0 0 6px rgba(245,158,11,0.75); }
 .bus-dot.err { background: var(--danger); box-shadow: 0 0 6px rgba(239,68,68,0.7); }
 .bus-lbl { font-size: 11px; color: var(--txt-2); font-weight: 600; margin-left: 2px; }
 
@@ -537,6 +538,7 @@ button:disabled { cursor: default; }
   color: var(--txt-2);
 }
 .bus-tag.live { background: rgba(34, 197, 94, 0.14); color: #4ade80; }
+.bus-tag.warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
 .bus-tag.err { background: rgba(239, 68, 68, 0.16); color: #f87171; }
 
 .field-row {
@@ -1430,6 +1432,11 @@ button:disabled { cursor: default; }
     </div>
 
     <div class="sub-content">
+      <div id="busAlertBox" class="card-block" style="display:none;border-color:rgba(245,158,11,0.55);background:rgba(245,158,11,0.10)">
+        <div class="c-title" id="busAlertTitle" style="color:#fbbf24">检测到总线接线异常</div>
+        <div class="c-desc" id="busAlertDesc" style="color:#fde68a;margin-top:4px"></div>
+      </div>
+
       <div class="sec-label">三路 CAN 总线实时通信（超 3 秒无原车帧自动静默锁止零发包）</div>
       <div class="list-card">
         <div class="bus-card">
@@ -1453,6 +1460,12 @@ button:disabled { cursor: default; }
           </div>
           <span id="bTag2" class="bus-tag">休眠锁止</span>
         </div>
+      </div>
+
+      <div class="sec-label">上车前线束与收发器自检（未插车时使用）</div>
+      <div class="card-block">
+        <div class="c-desc" style="margin-bottom:10px">在仅接 USB 供电、尚未插车时，可一键检测三路 CAN 收发器是否正常响应，提前排查 CANH/CANL 线头短路碰线、引脚错配或收发器无供电隐患。</div>
+        <button id="btnSelfTest" class="t-btn primary" style="width:100%" onclick="runSelfTest()">开始上车前自检（仅未插车时可用）</button>
       </div>
 
       <div class="sec-label">ESP32-P4 硬件 TWAI 引脚映射</div>
@@ -1738,7 +1751,7 @@ let generation = 0;
 let rebootPending = false;
 let editingTarget = false;
 const MOCK_STATE = {
-  ver: "1.1.19", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
+  ver: "1.1.20", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
   serviceReady: 1, basicAp: 0, apRaw: 2, strobe: 0, effPedal: -1,
   bValid: 1, bMeasured: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   bRequestValid: 1, bRequested: 0, bHeatValid: 1, bReason: "仅演示，不向车辆发送请求",
@@ -1753,9 +1766,9 @@ const MOCK_STATE = {
     vitOk: 1, pBat: 1800, pPt: 2100, fan: 0, mdOk: 1, vMd: 0, hpReq: 2
   },
   bus: [
-    {name:"BODY", port:1, txPin:20, rxPin:21, rx:18420, tx:64, blk:0, fresh:1, age:12, off:0, ok:1},
-    {name:"CHASSIS", port:2, txPin:22, rxPin:23, rx:14210, tx:0, blk:0, fresh:1, age:18, off:0, ok:1},
-    {name:"PARTY", port:3, txPin:26, rxPin:27, rx:9650, tx:0, blk:0, fresh:1, age:25, off:0, ok:1}
+    {name:"BODY", port:1, txPin:20, rxPin:21, rx:18420, tx:64, blk:0, fresh:1, age:12, off:0, ok:1, rxErr:0, txErr:0, busErr:0, mis:-1, st:0},
+    {name:"CHASSIS", port:2, txPin:22, rxPin:23, rx:14210, tx:0, blk:0, fresh:1, age:18, off:0, ok:1, rxErr:0, txErr:0, busErr:0, mis:-1, st:0},
+    {name:"PARTY", port:3, txPin:26, rxPin:27, rx:9650, tx:0, blk:0, fresh:1, age:25, off:0, ok:1, rxErr:0, txErr:0, busErr:0, mis:-1, st:0}
   ],
   cfg: {
     profile: 0, mdlOk: 1, skin: 1, assist: 0, burst331: 0, hlStrobe: 0, eap22: 0, nag: 0, autoLc: 0, blinker: 0, contAp: 0, tlssc: 0, tlHwy: 1, tlNoa: 1,
@@ -2104,6 +2117,21 @@ function saveWifiConfig() {
   openModal('保存无线设置',msg,'确认保存',false,doSave);
 }
 
+function runSelfTest() {
+  if (!S) return;
+  if (S.bus.some(b => b.rx > 0 || b.fresh)) {
+    showToast('已检测到车端报文，请先断开车辆插头再自检');
+    return;
+  }
+  if (IS_LOCAL_PREVIEW) {
+    MOCK_STATE.bus.forEach(b => { b.st = 1; });
+    render(MOCK_STATE);
+    showToast('预览模式：三路收发器自检通过');
+    return;
+  }
+  return postConfig('/api/selftest', {}, '自检完成', () => true);
+}
+
 function savePinConfig() {
   const params = {};
   const used = new Set();
@@ -2238,8 +2266,11 @@ function render(d) {
   document.getElementById('homeNetLbl').textContent = (d.net.mode === 'ETH') ? 'ETH' : 'CAN';
 
   for (let i = 0; i < 3; i++) {
+    const b = d.bus[i];
     const dot = document.getElementById('hDot' + i);
-    dot.className = 'bus-dot' + (!d.bus[i].ok || d.bus[i].off ? ' err' : (d.bus[i].fresh ? ' ok' : ''));
+    const hasErr  = !b.ok || b.off || b.st >= 2;
+    const hasWarn = b.mis >= 0 || (b.rxErr >= 32) || (b.txErr >= 32);
+    dot.className = 'bus-dot' + (hasErr ? ' err' : (hasWarn ? ' warn' : (b.fresh ? ' ok' : '')));
   }
 
   $('heroApLanes').setAttribute('opacity', apActive ? '1' : '0');
@@ -2365,9 +2396,14 @@ function render(d) {
   document.getElementById('subOta').textContent = '当前固件 v' + d.ver + ' · 选择 .OTA.bin 无线升级或重置';
 
   const liveBuses = d.bus.filter(b => b.ok && !b.off && b.fresh).length;
-  document.getElementById('subBus').textContent =
-    (liveBuses > 0 ? (liveBuses + '/3 路总线实时在线') : '三路总线暂无有效数据') +
-    ' · 引脚 ' + c.txPins[0] + '/' + c.rxPins[0] + ', ' + c.txPins[1] + '/' + c.rxPins[1] + ', ' + c.txPins[2] + '/' + c.rxPins[2];
+  const anyMis = d.bus.some(b => b.mis >= 0);
+  const anyBusErr = d.bus.some(b => !b.ok || b.off || b.st >= 2 || b.rxErr >= 32 || b.txErr >= 32);
+  document.getElementById('subBus').textContent = anyMis
+    ? '⚠️ 检测到总线疑似接反，已自动锁止发包！点入查看'
+    : (anyBusErr
+      ? '⚠️ 检测到总线报错或短路异常，点入排查'
+      : ((liveBuses > 0 ? (liveBuses + '/3 路总线实时在线') : '三路总线暂无有效数据') +
+        ' · 引脚 ' + c.txPins[0] + '/' + c.rxPins[0] + ', ' + c.txPins[1] + '/' + c.rxPins[1] + ', ' + c.txPins[2] + '/' + c.rxPins[2]));
 
   document.getElementById('homeFooter').textContent = 'π3.14';
 
@@ -2461,21 +2497,56 @@ function render(d) {
 
   // Secondary View: Bus & Pins
   const busTitles = ['BODY · 车身总线', 'CHASSIS · 底盘智驾', 'PARTY · 动力转向'];
+  const roleShort = ['BODY', 'CHASSIS', 'PARTY'];
+  const alerts = [];
   for (let i = 0; i < 3; i++) {
     const b = d.bus[i];
     document.getElementById('bName' + i).textContent =
       busTitles[i] + ' (CAN' + b.port + ' · GPIO ' + b.txPin + '/' + b.rxPin + ')';
-    document.getElementById('bCnt' + i).textContent = 'RX ' + b.rx + ' · TX ' + b.tx;
+    const errTxt = (b.rxErr || b.txErr || b.busErr)
+      ? (' · 错误 REC ' + b.rxErr + ' / TEC ' + b.txErr + (b.busErr ? (' / BUS ' + b.busErr) : ''))
+      : '';
+    document.getElementById('bCnt' + i).textContent = 'RX ' + b.rx + ' · TX ' + b.tx + errTxt;
     const tag = document.getElementById('bTag' + i);
-    if (!b.ok) {
-      tag.textContent = '总线未启用'; tag.className = 'bus-tag err';
+    if (b.st === 2) {
+      tag.textContent = '自检失败·总线拉低'; tag.className = 'bus-tag err';
+      alerts.push(roleShort[i] + ' (CAN' + b.port + ') 空闲电平异常拉低，请检查是否短路接地或收发器损坏');
+    } else if (b.st === 3) {
+      tag.textContent = '自检失败·疑似短路'; tag.className = 'bus-tag err';
+      alerts.push(roleShort[i] + ' (CAN' + b.port + ') 疑似 CANH/CANL 短路碰线，或收发器未供电/引脚不匹配');
+    } else if (!b.ok) {
+      tag.textContent = b.st === 1 ? '自检通过·待选车型' : '总线未启用';
+      tag.className = b.st === 1 ? 'bus-tag live' : 'bus-tag err';
     } else if (b.off) {
-      tag.textContent = 'Bus-Off 自愈中'; tag.className = 'bus-tag err';
+      tag.textContent = 'Bus-Off 故障'; tag.className = 'bus-tag err';
+      alerts.push(roleShort[i] + ' (CAN' + b.port + ') 发生 Bus-Off，请检查 CANH/CANL 是否接反、短路或虚接');
+    } else if (b.mis >= 0) {
+      tag.textContent = '疑似接反→' + roleShort[b.mis]; tag.className = 'bus-tag warn';
+      alerts.push(roleShort[i] + ' (CAN' + b.port + ') 收到了 ' + roleShort[b.mis] + ' 专属报文，疑似线序接反或车型架构选错（已自动锁止零发包）');
+    } else if (b.rxErr >= 32 || b.txErr >= 32) {
+      tag.textContent = '高误码预警'; tag.className = 'bus-tag warn';
+      alerts.push(roleShort[i] + ' (CAN' + b.port + ') 误码率偏高 (REC ' + b.rxErr + '/TEC ' + b.txErr + ')，请检查接触不良或线序反接');
     } else if (b.fresh) {
       tag.textContent = '在线通信中'; tag.className = 'bus-tag live';
+    } else if (b.st === 1) {
+      tag.textContent = '自检通过·待接车'; tag.className = 'bus-tag live';
     } else {
       tag.textContent = '休眠静默锁止'; tag.className = 'bus-tag';
     }
+  }
+  const alertBox = $('busAlertBox');
+  if (alertBox) {
+    alertBox.style.display = alerts.length ? 'block' : 'none';
+    if (alerts.length) {
+      $('busAlertTitle').textContent = anyMis ? '⚠️ 检测到总线接反，已自动锁止零发包' : '⚠️ 检测到硬件或总线异常，请先排查接线';
+      $('busAlertDesc').textContent = alerts.join('；');
+    }
+  }
+  const btnSt = $('btnSelfTest');
+  if (btnSt) {
+    const hasTraffic = d.bus.some(b => b.rx > 0 || b.fresh);
+    btnSt.disabled = hasTraffic;
+    btnSt.textContent = hasTraffic ? '当前已连车通信（自检仅未插车时可用）' : '开始上车前自检（检测短路与收发器）';
   }
 
   if (!pinFormDirty) {

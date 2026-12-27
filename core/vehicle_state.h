@@ -17,6 +17,12 @@ struct BusTelemetry {
   uint32_t txFrames      = 0;
   uint32_t silentBlocked = 0;
   uint32_t lastRealRxMs  = 0;
+  uint32_t rxErr         = 0;
+  uint32_t txErr         = 0;
+  uint32_t busErr        = 0;
+  uint8_t  detectedRole  = 0xFF; // 0xFF=unknown, 0..2=detected BusRole
+  uint8_t  mismatchHits  = 0;
+  uint8_t  selfTest      = 0;    // 0=untested, 1=ok, 2=stuck_low, 3=short_or_open
   bool     driverInstalled = false;
   bool     busOff          = false;
 };
@@ -169,6 +175,17 @@ public:
     return last != 0 && nowMs - last <= STOCK_SILENCE_TIMEOUT_MS;
   }
 
+  bool hasRoleMismatch(BusRole role) const {
+    return role < BUS_COUNT && bus[role].detectedRole < BUS_COUNT && bus[role].detectedRole != role;
+  }
+
+  bool anyRoleMismatch() const {
+    for (uint8_t i = 0; i < BUS_COUNT; ++i) {
+      if (hasRoleMismatch(static_cast<BusRole>(i))) return true;
+    }
+    return false;
+  }
+
   // Topology changes, sleep and recovery end the old session. Keep counters,
   // not liveness or previously accepted evidence.
   void invalidate() {
@@ -177,6 +194,8 @@ public:
       clean.bus[i] = bus[i];
       clean.bus[i].lastRealRxMs = 0;
       clean.bus[i].sessionRx = clean.bus[i].sessionStartMs = 0;
+      clean.bus[i].detectedRole = 0xFF;
+      clean.bus[i].mismatchHits = 0;
     }
     *this = clean;
   }
@@ -267,6 +286,21 @@ public:
     if (bus[role].sessionRx < UINT32_MAX) ++bus[role].sessionRx;
     bus[role].rxFrames++;
     bus[role].lastRealRxMs = nowMs;
+
+    // Profile-independent exclusive CAN ID fingerprint to catch swapped BODY/CHASSIS/PARTY wiring
+    uint8_t expRole = 0xFF;
+    if (id == 0x243 || id == 0x343 || id == 0x332) expRole = BUS_BODY;
+    else if (id == 0x331 || id == 0x3FD || id == 0x145) expRole = BUS_CHASSIS;
+    else if (id == 0x257 || id == 0x370) expRole = BUS_PARTY;
+    if (expRole != 0xFF) {
+      if (expRole == role) {
+        bus[role].mismatchHits = 0;
+        bus[role].detectedRole = role;
+      } else {
+        if (bus[role].mismatchHits < 10) ++bus[role].mismatchHits;
+        if (bus[role].mismatchHits >= 3) bus[role].detectedRole = expRole;
+      }
+    }
 
     const bool yl = gConfig.cfg.profile == PROFILE_MODEL_YL;
     const BusRole dasBus = yl ? BUS_PARTY : BUS_CHASSIS;

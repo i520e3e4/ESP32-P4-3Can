@@ -18,6 +18,7 @@ public:
     _srv.on("/api/state", HTTP_GET, [this]() { handleState(); });
     _srv.on("/api/set", HTTP_POST, [this]() { if (isPageRequest()) handleSet(); });
     _srv.on("/api/service_mode", HTTP_POST, [this]() { if (isPageRequest()) handleServiceMode(); });
+    _srv.on("/api/selftest", HTTP_POST, [this]() { if (isPageRequest()) handleSelfTest(); });
     _srv.on("/api/sys", HTTP_POST, [this]() { if (isPageRequest()) handleSystem(); });
     _srv.on("/api/ota", HTTP_POST, [this]() { handleOtaDone(); }, [this]() { handleOtaChunk(); });
     _srv.onNotFound([this]() { reply(404,"接口不存在或已停用"); });
@@ -235,7 +236,13 @@ private:
       j += "\"fresh\":" + String(fresh ? 1 : 0) + ",";
       j += "\"age\":" + String(age) + ",";
       j += "\"off\":" + String(_view.bus[r].busOff ? 1 : 0) + ",";
-      j += "\"ok\":" + String(_view.bus[r].driverInstalled ? 1 : 0);
+      j += "\"ok\":" + String(_view.bus[r].driverInstalled ? 1 : 0) + ",";
+      j += "\"rxErr\":" + String(_view.bus[r].rxErr) + ",";
+      j += "\"txErr\":" + String(_view.bus[r].txErr) + ",";
+      j += "\"busErr\":" + String(_view.bus[r].busErr) + ",";
+      int mis = (_view.bus[r].detectedRole < BUS_COUNT && _view.bus[r].detectedRole != r) ? _view.bus[r].detectedRole : -1;
+      j += "\"mis\":" + String(mis) + ",";
+      j += "\"st\":" + String(_view.bus[r].selfTest);
       j += '}';
     }
     j += "],";
@@ -366,6 +373,18 @@ private:
       gFeatures.battPreheat.tick(millis());
     }
     reply(200,"");
+  }
+
+  void handleSelfTest() {
+    if (maintenance || _srv.args()) return reply(409,"设备忙或请求参数无效");
+    String err;
+    bool ok = false;
+    {
+      RuntimeLock lock;
+      ok = gCan.runBenchSelfTest(err);
+    }
+    if (!ok) return reply(409, err.c_str());
+    reply(200, "自检已完成，请查看下方三路状态");
   }
 
   void handleServiceMode() {
