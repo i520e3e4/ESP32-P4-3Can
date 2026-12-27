@@ -1462,10 +1462,10 @@ button:disabled { cursor: default; }
         </div>
       </div>
 
-      <div class="sec-label">上车前线束与收发器自检（未插车时使用）</div>
+      <div class="sec-label">上车前硬件自检（仅接 USB、未插车时使用）</div>
       <div class="card-block">
-        <div class="c-desc" style="margin-bottom:10px">在仅接 USB 供电、尚未插车时，可一键检测三路 CAN 收发器是否正常响应，提前排查 CANH/CANL 线头短路碰线、引脚错配或收发器无供电隐患。</div>
-        <button id="btnSelfTest" class="t-btn primary" style="width:100%" onclick="runSelfTest()">开始上车前自检（仅未插车时可用）</button>
+        <div id="selfTestDesc" class="c-desc" style="margin-bottom:10px">仅接 USB 供电、尚未插车时点下方按钮，可提前查出 CANH/CANL 短路碰线、总线拉低或收发器/引脚异常；插上车后会自动转为实时错接与故障监测，无需手动点按。</div>
+        <button id="btnSelfTest" class="t-btn primary" style="width:100%" onclick="runSelfTest()">开始硬件自检（查短路 / 收发器）</button>
       </div>
 
       <div class="sec-label">ESP32-P4 硬件 TWAI 引脚映射</div>
@@ -2543,10 +2543,17 @@ function render(d) {
     }
   }
   const btnSt = $('btnSelfTest');
+  const descSt = $('selfTestDesc');
   if (btnSt) {
     const hasTraffic = d.bus.some(b => b.rx > 0 || b.fresh);
+    btnSt.style.display = hasTraffic ? 'none' : 'block';
     btnSt.disabled = hasTraffic;
-    btnSt.textContent = hasTraffic ? '当前已连车通信（自检仅未插车时可用）' : '开始上车前自检（检测短路与收发器）';
+    if (descSt) {
+      descSt.style.marginBottom = hasTraffic ? '0' : '10px';
+      descSt.textContent = hasTraffic
+        ? '✅ 当前已连接车辆：上车后错接识别与硬件故障监测已全自动实时运行（无需手动操作；脉冲自检仅在拔下车端插头时显示）。'
+        : '仅接 USB 供电、尚未插车时点下方按钮，可提前查出 CANH/CANL 短路碰线、总线拉低或收发器/引脚异常；插上车后会自动转为实时错接与故障监测。';
+    }
   }
 
   if (!pinFormDirty) {
