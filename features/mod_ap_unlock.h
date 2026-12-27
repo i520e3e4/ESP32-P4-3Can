@@ -16,6 +16,7 @@ public:
     _reinforce3FDPending = false;
     _chassisWasFresh     = false;
     _bootSnapFired       = false;
+    _bootBurstUntilMs    = 0;
     _last331BurstMs      = 0;
   }
 
@@ -49,13 +50,17 @@ public:
 
     if (role != BUS_CHASSIS) return;
 
-    // Cold-boot fast restore: on the very first genuine CHASSIS frame after wake-up (non-D/N/R only),
-    // immediately fire 0x331 (0x12) using the profile-bound, DLC-validated NVS snapshot (once).
-    if (!_bootSnapFired && gConfig.cfg.fastBootRestore && !gState.f331_apTier.valid &&
-        gConfig.cfg.driveEnabled() && isNonDrivingGear() && gConfig.hasValid331Snapshot()) {
-      _bootSnapFired = true;
-      send331Override(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U);
-      _last331BurstMs = nowMs;
+    // Cold-boot fast restore + 3s 100ms wake-up suppression window (non-D/N/R only):
+    // on the very first genuine CHASSIS frame after wake-up, immediately fire 0x331 (0x12)
+    // and sustain 100ms suppression for 3 seconds to cover MCU wake-up sampling, then revert to follow-on-RX.
+    if (!_bootSnapFired && gConfig.cfg.fastBootRestore &&
+        gConfig.cfg.driveEnabled() && isNonDrivingGear()) {
+      _bootSnapFired    = true;
+      _bootBurstUntilMs = nowMs + 3000U;
+      if (id != 0x331 && !gState.f331_apTier.valid && gConfig.hasValid331Snapshot()) {
+        send331Override(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U);
+        _last331BurstMs = nowMs;
+      }
     }
 
     // 1. EAP 2+2 tier override on CHASSIS (0x331 = (orig & 0xC0) | 0x12) — non-D/N/R only
@@ -126,6 +131,20 @@ public:
       }
     }
 
+    // Cold-boot 3s 100ms suppression window (non-D/N/R only), then auto-reverts to pure follow-on-RX
+    if (_bootBurstUntilMs != 0) {
+      if (int32_t(nowMs - _bootBurstUntilMs) >= 0 || !gConfig.cfg.driveEnabled() || !isNonDrivingGear()) {
+        _bootBurstUntilMs = 0;
+      } else if (nowMs - _last331BurstMs >= 100U) {
+        _last331BurstMs = nowMs;
+        if (gState.f331_apTier.valid) {
+          send331Override(gState.f331_apTier.data, gState.f331_apTier.dlc, 0x12U);
+        } else if (gConfig.hasValid331Snapshot()) {
+          send331Override(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U);
+        }
+      }
+    }
+
     // Optional Park-only 100 ms periodic EAP 0x331 keep-alive (default OFF; D/R/N strictly follow-on-RX)
     if (gConfig.cfg.driveEnabled() && (gConfig.cfg.apTierMode & 0x08U) && gState.isPark() &&
         gState.f331_apTier.valid && (nowMs - _last331BurstMs >= 100)) {
@@ -137,6 +156,7 @@ public:
 private:
   bool            _chassisWasFresh     = false;
   bool            _bootSnapFired       = false;
+  uint32_t        _bootBurstUntilMs    = 0;
   uint32_t        _last331BurstMs      = 0;
   bool            _reinforce3FDPending = false;
   uint8_t         _reinforceMux        = 0;
