@@ -48,6 +48,12 @@ inline const char* applySetting(AppConfig& c, const char* key, const char* value
     c.brakeStrobeMode = n;
     return nullptr;
   }
+  if (!strcmp(key,"fbRst")) {
+    if (!c.driveEnabled()) return "请先开启「辅助增强 (2+2)」";
+    if (!parseNumber(value,0,3,n)) return bad;
+    c.fastBootRestore = n;
+    return nullptr;
+  }
 
   if (!parseNumber(value,0,1,n)) return bad;
 
@@ -64,7 +70,7 @@ inline const char* applySetting(AppConfig& c, const char* key, const char* value
 
   // 2+2 EAP-dependent features (require assist == 1)
   if (!strcmp(key,"burst331") || !strcmp(key,"blinker") || !strcmp(key,"fsdViz") ||
-      !strcmp(key,"vizPause") || !strcmp(key,"fbRst")) {
+      !strcmp(key,"vizPause")) {
     if (!c.driveEnabled()) return "请先开启「辅助增强 (2+2)」";
     if (!strcmp(key,"burst331"))     c.apTierMode = n ? (c.apTierMode | 8U) : (c.apTierMode & ~8U);
     else if (!strcmp(key,"blinker")) c.autoBlinker = n;
@@ -72,7 +78,7 @@ inline const char* applySetting(AppConfig& c, const char* key, const char* value
     else if (!strcmp(key,"vizPause")) {
       if (n && !c.fsdViz) return "请先开启扩展道路感知渲染";
       c.fsdVizPauseOnAp = n;
-    } else if (!strcmp(key,"fbRst")) c.fastBootRestore = n;
+    }
     return nullptr;
   }
 

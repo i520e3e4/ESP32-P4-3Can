@@ -27,8 +27,9 @@ public:
     return true;
   }
 
+  // Mode 3: immediate boot-time 0x331 send + 3s 100ms suppression window
   void startBootBurst(uint32_t nowMs) {
-    if (!gConfig.cfg.driveEnabled() || !gConfig.cfg.fastBootRestore || !gConfig.hasValid331Snapshot()) return;
+    if (!gConfig.cfg.driveEnabled() || gConfig.cfg.fastBootRestore != 3 || !gConfig.hasValid331Snapshot()) return;
     _bootSnapFired    = true;
     _bootBurstUntilMs = nowMs + 3000U;
     _last331BurstMs   = nowMs;
@@ -60,13 +61,16 @@ public:
 
     if (role != BUS_CHASSIS) return;
 
-    // Cold-boot fast restore + 3s 100ms wake-up suppression window (non-D/N/R only):
-    // on the very first genuine CHASSIS frame after wake-up, immediately fire 0x331 (0x12)
-    // and sustain 100ms suppression for 3 seconds to cover MCU wake-up sampling, then revert to follow-on-RX.
-    if (!_bootSnapFired && gConfig.cfg.fastBootRestore &&
+    // Cold-boot fast restore strategy (fbRst):
+    // 0 = Off (follow stock 0x331 only)
+    // 1 = Fire 1 snapshot frame on first CHASSIS RX
+    // 2 = Fire snapshot on first CHASSIS RX + 3s 100ms suppression window
+    // 3 = Immediate boot-time send + 3s 100ms suppression window (also covers wake from sleep)
+    const uint8_t fbMode = gConfig.cfg.fastBootRestore;
+    if (!_bootSnapFired && fbMode >= 1 &&
         gConfig.cfg.driveEnabled() && isNonDrivingGear()) {
-      _bootSnapFired    = true;
-      _bootBurstUntilMs = nowMs + 3000U;
+      _bootSnapFired = true;
+      if (fbMode >= 2) _bootBurstUntilMs = nowMs + 3000U;
       if (id != 0x331 && !gState.f331_apTier.valid && gConfig.hasValid331Snapshot()) {
         send331Override(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U);
         _last331BurstMs = nowMs;

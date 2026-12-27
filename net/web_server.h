@@ -258,7 +258,7 @@ private:
     j += "\"dmsOff\":" + String(c.dmsSuppress ? 1 : 0) + ",";
     j += "\"fsdViz\":" + String(c.fsdViz ? 1 : 0) + ",";
     j += "\"vizPause\":" + String(c.fsdVizPauseOnAp ? 1 : 0) + ",";
-    j += "\"fbRst\":" + String(c.fastBootRestore ? 1 : 0) + ",";
+    j += "\"fbRst\":" + String(c.fastBootRestore) + ",";
     j += "\"pedal\":" + String(c.pedalMode) + ",";
     j += "\"apChill\":" + String(c.apAutoChill ? 1 : 0) + ",";
     j += "\"brkMode\":" + String(c.brakeStrobeMode) + ",";

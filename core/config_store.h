@@ -223,6 +223,7 @@ public:
     if (cfg.battTargetC<25 || cfg.battTargetC>45) cfg.battTargetC=35;
     if (cfg.pedalMode < -1 || cfg.pedalMode>2) cfg.pedalMode=-1;
     if (cfg.brakeStrobeMode>2) cfg.brakeStrobeMode=0;
+    if (cfg.fastBootRestore>3) cfg.fastBootRestore=1;
     if (cfg.wheelHeat < -1 || cfg.wheelHeat>3) cfg.wheelHeat=-1;
     for (auto& seat:cfg.seatHeat) if (seat < -1 || seat>3) seat=-1;
     // Preserve valid v1.1.x bit flags (tlssc=1, autoLc=4, burst331=8, hlStrobe=16); clear legacy values on upgrade.

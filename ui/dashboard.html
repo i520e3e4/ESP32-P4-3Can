@@ -1017,6 +1017,18 @@ button:disabled { cursor: default; }
           </div>
           <button id="swAssist" class="tswitch" role="switch" aria-label="开启辅助增强" aria-checked="false" disabled onclick="toggleAssist()"></button>
         </div>
+        <div id="rowFbRst" class="ctrl-row" style="flex-direction:column;align-items:stretch;gap:8px">
+          <div>
+            <div class="c-title">冷启动抢发策略 (0x331)</div>
+            <div class="c-desc">用于测试不同冷启动发包时机对车机唤醒重启的影响（仅非行驶挡位生效）</div>
+          </div>
+          <select id="selFbRst" class="t-input" style="padding:10px 12px;font-size:13px" onchange="setFbRst(this.value)">
+            <option value="0">关闭（仅原车 0x331 跟发）</option>
+            <option value="1">收到首帧抢发 1 次</option>
+            <option value="2">收到首帧抢发持续 3 秒</option>
+            <option value="3">开机立即抢发持续 3 秒</option>
+          </select>
+        </div>
         <div id="rowBurst331" class="ctrl-row" style="display:none">
           <div>
             <div class="c-title">P 挡 100ms 周期补发 (0x331)</div>
@@ -1719,7 +1731,7 @@ let pinFormDirty  = false;
 let pendingWfHide = 0;
 
 const $ = id => document.getElementById(id);
-const driveKeys = ['burst331','blinker','fsdViz','vizPause'];
+const driveKeys = ['burst331','blinker','fsdViz','vizPause','fbRst'];
 let writing = false;
 let reading = false;
 let generation = 0;
@@ -1944,6 +1956,13 @@ function toggleAssist() {
     true,
     () => apiSet({assist:1}, '辅助增强 (2+2) 已开启')
   );
+}
+
+function setFbRst(v) {
+  if (!S) return;
+  if (!S.cfg.assist) { showToast('请先开启「辅助增强 (2+2)」'); return; }
+  const names = ['已关闭冷启动抢发','已设为：收到首帧抢发 1 次','已设为：收到首帧抢发持续 3 秒','已设为：开机立即抢发持续 3 秒'];
+  return apiSet({fbRst: Number(v)}, names[Number(v)] || '已保存抢发策略');
 }
 
 function toggleDriveBool(key, label) {
@@ -2284,6 +2303,13 @@ function render(d) {
   setDriveRow('rowHlStrobe', 'swHlStrobe', c.hlStrobe, c.mdlOk);
 
   // 2+2 EAP-dependent features: locked until assist is ON
+  const rowFbRst = $('rowFbRst');
+  if (rowFbRst) rowFbRst.classList.toggle('is-locked', !active);
+  const selFbRst = $('selFbRst');
+  if (selFbRst) {
+    selFbRst.disabled = !active;
+    selFbRst.value = String(c.fbRst ?? 1);
+  }
   setDriveRow('rowBurst331', 'swBurst331', c.burst331, active);
   setDriveRow('rowBlinker', 'swBlinker', c.blinker, active);
   setDriveRow('rowFsdViz', 'swFsdViz', c.fsdViz, active);
@@ -2544,7 +2570,7 @@ async function fetchState() {
       if ($('heroApLanes')) $('heroApLanes').setAttribute('opacity', '0');
       if ($('subSvcMode')) $('subSvcMode').textContent = '状态已过期';
       document.querySelectorAll('#segPedal .seg-opt,#segBrake .seg-opt').forEach(el => { el.disabled = true; });
-      for (const id of ['qNag','qLane','qBatt','qAssist','swAssist','swApChill','swAssistChill','btnDrive','btnBattPre','swHtOn','drvTgtRange']) {
+      for (const id of ['qNag','qLane','qBatt','qAssist','swAssist','selFbRst','swApChill','swAssistChill','btnDrive','btnBattPre','swHtOn','drvTgtRange']) {
         const el = $(id);
         if (el) el.disabled = true;
       }
