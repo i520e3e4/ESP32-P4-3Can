@@ -15,8 +15,6 @@ public:
   void cancel() {
     _reinforce3FDPending = false;
     _chassisWasFresh     = false;
-    _bootSnapFired       = false;
-    _bootBurstUntilMs    = 0;
     _last331BurstMs      = 0;
   }
 
@@ -25,17 +23,6 @@ public:
     out = _pendingSnap;
     _snapSavePending = false;
     return true;
-  }
-
-  // Mode 3: immediate boot-time 0x331 send + 3s 100ms suppression window
-  void startBootBurst(uint32_t nowMs) {
-    if (!gConfig.cfg.driveEnabled() || gConfig.cfg.fastBootRestore != 3 || !gConfig.hasValid331Snapshot()) return;
-    _bootSnapFired    = true;
-    _bootBurstUntilMs = nowMs + 3000U;
-    _last331BurstMs   = nowMs;
-    if (gCan.sendBootSnapshot331(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U)) {
-      tx331Count++;
-    }
   }
 
   void onRxFrame(BusRole role, uint32_t id, const uint8_t* d, uint8_t dlc, uint32_t nowMs) {
@@ -61,25 +48,8 @@ public:
 
     if (role != BUS_CHASSIS) return;
 
-    // Cold-boot fast restore strategy (fbRst):
-    // 0 = Off (follow stock 0x331 only)
-    // 1 = Fire 1 snapshot frame on first CHASSIS RX
-    // 2 = Fire snapshot on first CHASSIS RX + 3s 100ms suppression window
-    // 3 = Immediate boot-time send + 3s 100ms suppression window (also covers wake from sleep)
-    const uint8_t fbMode = gConfig.cfg.fastBootRestore;
-    if (!_bootSnapFired && fbMode >= 1 &&
-        gConfig.cfg.driveEnabled() && isNonDrivingGear()) {
-      _bootSnapFired = true;
-      if (fbMode >= 2) _bootBurstUntilMs = nowMs + 3000U;
-      if (id != 0x331 && !gState.f331_apTier.valid && gConfig.hasValid331Snapshot()) {
-        send331Override(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U);
-        _last331BurstMs = nowMs;
-      }
-    }
-
-    // 1. EAP 2+2 tier override on CHASSIS (0x331 = (orig & 0xC0) | 0x12) — non-D/N/R only
+    // 1. EAP 2+2 tier follow-on-RX override on CHASSIS (0x331 = (orig & 0xC0) | 0x12) — non-D/N/R only
     if (id == 0x331 && dlc >= 6 && dlc <= 8) {
-      _bootSnapFired = true;
       // Stage live stock 0x331 + real DLC + profile for lazy NVS persistence on Core 0
       CanSnapshotBlob next = {};
       next.magic      = SNAPSHOT_MAGIC;
@@ -123,23 +93,6 @@ public:
       return;
     }
 
-    // Cold-boot 3s 100ms suppression window (non-D/N/R only), active even before first CHASSIS RX,
-    // then auto-reverts to pure follow-on-RX mode.
-    if (_bootBurstUntilMs != 0) {
-      if (int32_t(nowMs - _bootBurstUntilMs) >= 0 || !gConfig.cfg.driveEnabled() || !isNonDrivingGear()) {
-        _bootBurstUntilMs = 0;
-      } else if (nowMs - _last331BurstMs >= 100U) {
-        _last331BurstMs = nowMs;
-        if (gState.f331_apTier.valid) {
-          send331Override(gState.f331_apTier.data, gState.f331_apTier.dlc, 0x12U);
-        } else if (gConfig.hasValid331Snapshot()) {
-          if (gCan.sendBootSnapshot331(gConfig.savedSnap.f331, gConfig.savedSnap.f331Dlc, 0x12U)) {
-            tx331Count++;
-          }
-        }
-      }
-    }
-
     bool chassisFresh = gState.isRoleFresh(BUS_CHASSIS, nowMs);
     _chassisWasFresh = chassisFresh;
     if (!chassisFresh) {
@@ -172,8 +125,6 @@ public:
 
 private:
   bool            _chassisWasFresh     = false;
-  bool            _bootSnapFired       = false;
-  uint32_t        _bootBurstUntilMs    = 0;
   uint32_t        _last331BurstMs      = 0;
   bool            _reinforce3FDPending = false;
   uint8_t         _reinforceMux        = 0;
