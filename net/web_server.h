@@ -174,8 +174,21 @@ private:
       j += String(_view.actualSeatLvl[i]);
     }
     j += "],";
-    // Thermal loop & compute unit chip temperatures
+    // Thermal loop & compute unit chip temperatures + ESP32-P4 board SoC temperature
+    static float p4TempC = 0.0f;
+    static bool  p4TempOk = false;
+    static uint32_t lastP4TempMs = 0;
+    if (!p4TempOk || (nowMs - lastP4TempMs >= 2000U)) {
+      lastP4TempMs = nowMs;
+      float t = temperatureRead();
+      if (isfinite(t) && t > -30.0f && t < 130.0f) {
+        p4TempC = t;
+        p4TempOk = true;
+      }
+    }
     j += "\"thm\":{";
+    j += "\"p4Ok\":" + String(p4TempOk ? 1 : 0) + ",";
+    j += "\"p4T\":" + String(p4TempC, 1) + ",";
     j += "\"apSource\":" + String(_view.apTempSource) + ",";
     j += "\"ambOk\":" + String(_view.ambientValid ? 1 : 0) + ",";
     j += "\"flowOk\":" + String(_view.flowValid ? 1 : 0) + ",";

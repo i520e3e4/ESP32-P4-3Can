@@ -24,6 +24,49 @@
   --radius-lg: 18px;
 }
 
+body.light {
+  --bg-top: #e7ebf3;
+  --bg-mid: #f1f4f8;
+  --bg-bot: #f5f7fa;
+  --surface: #ffffff;
+  --surface-2: #edf1f7;
+  --surface-hover: #e5eaf3;
+  --border: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --txt-1: #111318;
+  --txt-2: #5b6372;
+  --txt-3: #8c95a6;
+}
+body.light .app-shell { background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 36%, var(--bg-bot) 100%); }
+body.light .subview { background: var(--bg-bot); }
+body.light .sub-nav { background: rgba(245, 247, 250, 0.88); }
+body.light .gear-tag, body.light .bus-pills, body.light .hdr-chip { background: rgba(15, 23, 42, 0.06); }
+body.light .list-card, body.light .card-block, body.light .thm-card, body.light .climate-dock { box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045); }
+body.light .q-circle { background: #ffffff; border-color: rgba(15, 23, 42, 0.10); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); }
+body.light .tswitch { background: #cbd5e1; }
+body.light .t-btn { background: #e8ecf4; color: #111318; }
+body.light .t-btn.primary { background: var(--blue); color: #fff; }
+body.light .t-btn.danger { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
+body.light .t-btn.warm { background: #ea580c; color: #fff; }
+body.light .t-input { background: #f8fafc; color: #111318; border-color: rgba(15, 23, 42, 0.15); }
+body.light .seg-bar { background: #e8ecf4; }
+body.light .seg-opt.active { background: #ffffff; color: #111318; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10); }
+body.light .modal-box { background: #ffffff; }
+body.light .toast { background: rgba(17, 19, 24, 0.90); color: #fff; }
+body.light .bus-tag { background: rgba(15, 23, 42, 0.07); color: #475569; }
+body.light .bus-tag.live { background: rgba(22, 163, 74, 0.14); color: #15803d; }
+body.light .bus-tag.warn { background: rgba(217, 119, 6, 0.14); color: #b45309; }
+body.light .bus-tag.err { background: rgba(220, 38, 38, 0.14); color: #b91c1c; }
+.hdr-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.hdr-mini-row { display: inline-flex; align-items: center; gap: 5px; }
+.hdr-chip {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 24px; padding: 0 8px; border-radius: 99px;
+  background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+  color: var(--txt-2); font-size: 11px; font-weight: 600; cursor: pointer;
+}
+.hdr-chip:active { transform: scale(0.95); }
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -723,11 +766,17 @@ button:disabled { cursor: default; }
         <span id="homeBattTxt">电池 --°C</span>
       </div>
     </div>
-    <div class="bus-pills" onclick="openView('bus')" title="查看三路 CAN 总线状态">
-      <i id="hDot0" class="bus-dot"></i>
-      <i id="hDot1" class="bus-dot"></i>
-      <i id="hDot2" class="bus-dot"></i>
-      <span id="homeNetLbl" class="bus-lbl">CAN</span>
+    <div class="hdr-tools">
+      <div class="bus-pills" onclick="openView('bus')" title="查看三路 CAN 总线状态">
+        <i id="hDot0" class="bus-dot"></i>
+        <i id="hDot1" class="bus-dot"></i>
+        <i id="hDot2" class="bus-dot"></i>
+        <span id="homeNetLbl" class="bus-lbl">CAN</span>
+      </div>
+      <div class="hdr-mini-row">
+        <button id="btnTheme" class="hdr-chip" onclick="toggleTheme()" title="切换明暗配色">☀</button>
+        <button id="btnLang" class="hdr-chip" onclick="toggleLang()" title="切换中英文">EN</button>
+      </div>
     </div>
   </header>
 
@@ -1685,6 +1734,12 @@ button:disabled { cursor: default; }
           <div class="thm-v" id="cardPcsT">--.-°C</div>
           <div class="thm-s" id="cardPtInlet">电驱进水: --.-°C</div>
         </div>
+
+        <div class="thm-card" style="grid-column:span 2">
+          <div class="thm-k">网关芯片 ESP32-P4（板载温度）</div>
+          <div class="thm-v" id="cardP4Temp">--.-°C</div>
+          <div class="thm-s" id="cardP4Sub">内置温度传感器 · 正常 &lt; 75°C</div>
+        </div>
       </div>
     </div>
   </div>
@@ -1750,13 +1805,14 @@ let generation = 0;
 let rebootPending = false;
 let editingTarget = false;
 const MOCK_STATE = {
-  ver: "1.2.2", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
+  ver: "1.2.3", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
   serviceReady: 1, basicAp: 0, apRaw: 2, strobe: 0, effPedal: -1,
   bValid: 1, bMeasured: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   bRequestValid: 1, bRequested: 0, bHeatValid: 1, bReason: "仅演示，不向车辆发送请求",
   wValid: 1, wDuty: 0, wOn: 0, wActValid: 1, wAct: 0, wStkValid: 1, wStk: 0,
   sValid: [1,1,0,0,0], sAct: [0,0,0,0,0],
   thm: {
+    p4Ok: 1, p4T: 44.2,
     mcuOk: 1, mcuCpu: 55, mcuPcb: 53, apOk: 1, apSoc: 58, apSource: 0x5e9, flowOk: 1, ambOk: 1, evapOk: 1,
     coolOk: 1, batIn: 32.5, ptIn: 38.0, amb: 18.5, batFlw: 12.4, ptFlw: 12.4,
     cabOk: 1, cabT: 22.0, evapT: 16.5, rpm: 1475, evapW: 0,
@@ -1813,7 +1869,7 @@ let toastT = null;
 function showToast(msg) {
   if (!msg) return;
   const el = document.getElementById('toast');
-  el.textContent = msg;
+  el.textContent = trText(msg);
   el.classList.add('show');
   clearTimeout(toastT);
   toastT = setTimeout(() => el.classList.remove('show'), 1900);
@@ -1821,10 +1877,10 @@ function showToast(msg) {
 
 let modalCb = null;
 function openModal(title, desc, okText, isDanger, onOk) {
-  document.getElementById('modalTitle').textContent = title;
-  document.getElementById('modalDesc').textContent = desc;
+  document.getElementById('modalTitle').textContent = trText(title);
+  document.getElementById('modalDesc').textContent = trText(desc);
   const btn = document.getElementById('modalOkBtn');
-  btn.textContent = okText || '确认';
+  btn.textContent = trText(okText || '确认');
   btn.className = 't-btn ' + (isDanger ? 'danger' : 'primary');
   modalCb = onOk;
   btn.onclick = () => { const fn = modalCb; closeModal(); if (fn) fn(); };
@@ -1838,7 +1894,7 @@ function closeModal() {
 // A write invalidates older polls. Echo success only after fresh configuration readback.
 function showConnection(message='') {
   const el = $('offline');
-  el.textContent = message;
+  el.textContent = trText(message);
   el.hidden = !message;
 }
 async function requestJson(url, options={}, timeout=5000) {
@@ -2464,8 +2520,9 @@ function render(d) {
   }
 
   // Promoted View 2: Wi-Fi Settings
+  const p4Str = th.p4Ok ? (' · 板载芯片 ' + th.p4T.toFixed(1) + '°C') : '';
   document.getElementById('wifiModeBadge').textContent =
-    d.net.mode === 'ETH' ? '当前运行于：有线以太网 (ETH)' : ('当前运行于：Wi-Fi 热点（已连接 ' + d.net.clients + ' 台设备）');
+    (d.net.mode === 'ETH' ? '当前运行于：有线以太网 (ETH)' : ('当前运行于：Wi-Fi 热点（已连接 ' + d.net.clients + ' 台设备）')) + p4Str;
   document.getElementById('wifiIpDesc').textContent =
     '网关管理地址：http://' + d.net.ip + (d.net.mode === 'ETH' ? '' : ' · 发射功率 11 dBm 低功耗') +
     (c.wfHide ? ' · 已隐藏 SSID' : '');
@@ -2615,6 +2672,15 @@ function render(d) {
   document.getElementById('cardPumpFlw').textContent = th.flowOk ? (th.batFlw.toFixed(1) + ' / ' + th.ptFlw.toFixed(1)) : '-- / --';
   document.getElementById('cardPcsT').textContent   = th.pcsOk ? (th.pcsT.toFixed(1) + '°C') : '--.-°C';
   document.getElementById('cardPtInlet').textContent = th.coolOk ? ('电驱进水: ' + th.ptIn.toFixed(1) + '°C') : '电驱进水: --.-°C';
+  const p4El = $('cardP4Temp');
+  if (p4El) {
+    p4El.textContent = th.p4Ok ? (th.p4T.toFixed(1) + '°C') : '--.-°C';
+    p4El.style.color = !th.p4Ok ? '' : (th.p4T >= 85 ? '#ef4444' : (th.p4T >= 75 ? '#f59e0b' : ''));
+    $('cardP4Sub').textContent = !th.p4Ok ? '等待传感器读数' :
+      (th.p4T >= 85 ? '⚠️ 温度偏高，建议检查散热或开启行车关 Wi-Fi' :
+       th.p4T >= 75 ? '温度略高 · 建议保持通风' : '内置温度传感器 · 运行温度正常');
+  }
+  applyDynamicLang();
 }
 
 async function fetchState() {
@@ -2650,6 +2716,181 @@ async function fetchState() {
 }
 
 
+// ===== Theme (Light / Dark) & Bilingual (ZH / EN) Engine =====
+let UI_THEME = localStorage.getItem('p4_theme') || 'dark';
+let UI_LANG  = localStorage.getItem('p4_lang')  || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
+
+const I18N_EXACT = {
+  '返回':'Back','取消':'Cancel','确认':'Confirm','智能三路网关':'Smart 3-CAN Gateway',
+  '经典双拨杆架构':'Dual-Stalk (2019–2024)','无拨杆按键架构':'Stalkless (Highland)',
+  '单左转向拨杆架构':'Single Stalk (Juniper)','单左拨杆架构':'Single Stalk (Juniper)',
+  '六座交叉拓扑架构':'Model YL (Swapped CAN)',
+  '免接管':'Nag Relief','自动变道':'Auto Lane','电池预热':'Batt Preheat','辅助增强':'EAP 2+2',
+  '已开启':'ON','已关闭':'OFF','已请求':'Active','未请求':'Idle','未知':'Unknown','等待数据':'Waiting...',
+  '驻车已就绪':'Parked · Ready','车辆状态未知':'Vehicle Unknown','等待车辆数据':'Waiting for CAN',
+  '车辆控制与辅助':'Vehicle Controls & Assist','系统配置与固件升级':'System & Firmware',
+  '行车辅助':'Driving Assists','温度与座椅加热':'Cabin Climate & Heating',
+  '热管理与芯片温度':'Thermal Loop & Chip Temps','动力、制动与电池预热':'Powertrain, Brake & Preheat',
+  '进入维护模式':'Enter Service Mode','车型选择':'Vehicle Profile','无线设置':'Wi-Fi Settings',
+  '固件升级 (OTA)':'Firmware Update (OTA)','三路总线与硬件引脚':'3-CAN Bus & Pinout',
+  '日常行车辅助（无需开启 2+2 · 零重启）':'Daily Driving Assists (No 2+2 · Zero Reboot)',
+  '免接管 (柔和扭矩脉冲)':'Hands-On Nag Relief (Gentle Torque)',
+  '打灯自动变道 (基础 AP)':'Blinker Auto Lane Change (Basic AP)',
+  '人工变道后自动恢复辅助转向':'Auto-Resume AP After Manual Lane Change',
+  '屏蔽车内摄像头注意力监控':'Suppress Cabin Camera DMS Alerts',
+  '红绿灯与停车标志识别 (TLSSC)':'Traffic Light & Stop Sign Control (TLSSC)',
+  '辅助驾驶时自动切舒适模式':'Auto-Chill Pedal During AP',
+  '踏板模式与急刹双闪':'Pedal Map & Brake/High-Beam Strobe',
+  '原车状态 · 只读':'Stock Telemetry · Read-Only','普通 AP':'Basic AP','导航辅助 NOA':'Navigate on AP',
+  '开启辅助增强 (解锁 EAP 2+2)':'Enable Enhanced Assist (EAP 2+2)',
+  '高速导航自动超车转向灯':'NOA Auto-Overtake Blinker',
+  '开启扩展道路感知渲染':'Extended Road Visualization (Bit 37)',
+  '辅助转向激活期间自动避让渲染':'Pause Visualization While AP Active',
+  '开启自定义加热':'Enable Custom Cabin Heating','加速踏板响应模式':'Acceleration Pedal Mode',
+  '原厂':'Stock','舒适':'Chill','标准':'Standard','运动':'Sport',
+  '急刹双闪':'Emergency Brake Light Strobe','关闭':'Off','重刹触发':'Hard Brake','灵敏预警':'Sensitive',
+  '灯光拨杆长按 1 秒远光爆闪':'1s Stalk Pull High-Beam Strobe (~7 Hz)',
+  '电池温度与预热请求':'Battery Temperature & Preheating','预热停止目标温度':'Preheat Target Temp',
+  '请求电池预热':'Start Battery Preheat','停止预热请求':'Stop Battery Preheat',
+  '网关请求':'Gateway Request','车端热功率请求':'Vehicle Heat Demand','车辆加热反馈':'Actual Stator Heat',
+  '热管理系统实时回路示意图':'Live Thermal Coolant Loop Schematic','主机芯片与核心部件温度':'Compute Unit & Component Temps',
+  '娱乐主机 CPU (0x353)':'MCU CPU (0x353)','辅助驾驶温度':'AP Computer Temp',
+  '高压电池包':'HV Battery Pack','后驱油温 & 流量 (0x395)':'Rear Drive Oil & Flow (0x395)',
+  '电池 / 电驱水泵 (0x241)':'Battery / PT Pump Flow (0x241)','PCS DCDC 温度 (0x2A4)':'PCS DCDC Temp (0x2A4)',
+  '网关芯片 ESP32-P4（板载温度）':'Gateway SoC ESP32-P4 (Board Temp)',
+  '转向与总线硬件架构（变更后网关会重启）':'Steering & CAN Bus Architecture (Reboots Gateway)',
+  '经典双拨杆架构 (2019–2024)':'Dual-Stalk Architecture (2019–2024)',
+  '无拨杆方向盘按键架构 (2024+ 焕新轿车)':'Stalkless Wheel Buttons (2024+ Highland)',
+  '单左转向拨杆架构 (2025+ 焕新 SUV)':'Single Left Stalk (2025+ Juniper)',
+  '六座加长版架构 (CAN1 / CAN2 交叉拓扑)':'6-Seat Model YL (CAN1/CAN2 Swapped)',
+  '当前连接状态':'Connection Status','Wi-Fi 热点参数配置':'Wi-Fi AP Configuration',
+  '热点名称':'Wi-Fi SSID','热点密码':'Wi-Fi Password','隐藏 Wi-Fi 热点名称':'Hide Wi-Fi SSID',
+  '保存无线设置（自动重启热点生效）':'Save Wi-Fi Settings (Reboots AP)',
+  '低功耗与散热管理（即时生效）':'Low-Power & Thermal Control (Instant)',
+  '行车自动关闭 Wi-Fi（挂 D/R 挡降温）':'Auto-Disable Wi-Fi in D/R Gear',
+  '无线固件刷写':'Wireless Firmware Update (OTA)','升级后恢复默认设置':'Factory Reset After Update',
+  '选择 .OTA.bin 升级包':'Select .OTA.bin Firmware','设备电源与重置':'Power & Reset',
+  '重启网关':'Reboot Gateway','恢复出厂设置':'Factory Reset',
+  '三路 CAN 总线实时通信（超 3 秒无原车帧自动静默锁止零发包）':'3-Channel CAN Status (3s Silence Auto-Lock)',
+  '上车前硬件自检（仅接 USB、未插车时使用）':'Pre-Install Bench Self-Test (USB Only, Unplugged)',
+  '开始硬件自检（查短路 / 收发器）':'Run Bench Self-Test (Short / Transceiver)',
+  'ESP32-P4 硬件 TWAI 引脚映射':'ESP32-P4 TWAI GPIO Pin Mapping','保存 GPIO 引脚并重启':'Save GPIO Pins & Reboot',
+  '欢迎使用 · 请先选择车型':'Welcome · Select Vehicle Profile','保存车型并重启网关':'Save Profile & Reboot',
+  '在线通信中':'Online','休眠静默锁止':'Asleep · Locked','休眠锁止':'Asleep','Bus-Off 故障':'Bus-Off Fault',
+  '总线未启用':'Disabled','自检通过·待接车':'Self-Test OK','自检通过·待选车型':'Test OK · Pick Model',
+  '自检失败·总线拉低':'FAIL · Stuck Low','自检失败·疑似短路':'FAIL · Short/Open',
+  '接收误码预警':'RX Error Warn','发送应答预警':'TX Error Warn',
+  '已激活':'Active','未激活':'Inactive','正在加热':'Heating','未加热':'Idle','有请求':'Demanded','无请求':'None'
+};
+
+const I18N_REPLACE = [
+  ['电池 ', 'Battery '],['车外 ', 'Ambient '],['当前：', 'Current: '],['目标 ', 'Target '],
+  ['当前固件版本 ', 'Firmware '],['当前固件 ', 'Firmware '],['功率 ', 'Duty '],
+  ['主板 PCB: ', 'PCB: '],['电驱进水: ', 'PT Inlet: '],['油泵流量 ', 'Oil Flow '],
+  ['最低 ', 'Min '],[' / 最高 ', ' / Max '],['主机 ', 'MCU '],['智驾芯片 ', 'AP SoC '],
+  ['座舱 ', 'Cabin '],['电驱 ', 'PT '],['板载芯片 ', 'ESP32-P4 '],
+  ['网关管理地址：', 'Admin URL: '],['发射功率 11 dBm 低功耗', '11 dBm Low-Power TX'],
+  ['已隐藏 SSID', 'Hidden SSID'],['公开广播', 'Visible'],
+  ['当前运行于：Wi-Fi 热点（已连接 ', 'Mode: Wi-Fi AP (Clients: '],[' 台设备）', ')'],
+  ['当前运行于：有线以太网 (ETH)', 'Mode: Wired Ethernet (ETH)'],
+  ['有线以太网 ETH 已激活', 'Wired ETH Active'],
+  ['本次已稳定运行 ', 'Uptime: '],[' 秒 · 请选择 .OTA.bin 固件文件无线升级', 's · Select .OTA.bin to update'],
+  ['路总线实时在线', 'Buses Online'],['三路总线暂无有效数据', 'No Live CAN Traffic'],
+  ['引脚 ', 'Pins '],['疑似接反→', 'Swapped→'],
+  ['P 挡静止 · 点击确认请求', 'Parked · Tap to Request'],['未就绪 · 需要有效驻车状态', 'Not Ready · Requires Park'],
+  ['仅显示原车挡位 · 点入开启自定义控制', 'Read-only stock levels · Tap to customize'],
+  ['未开启 · 解锁 2+2 导航变道 / 召唤 / 泊车', 'Off · Unlocks 2+2 NOA / Summon / Autopark'],
+  ['免接管 · 打灯自动变道 · 变道恢复 · 红绿灯', 'Nag Relief · Blinker LC · Auto-Resume · TLSSC'],
+  ['辅助增强功能（2+2 已开启）', 'Enhanced Assist (2+2 Enabled)'],
+  ['辅助增强功能（需开启 2+2 · 有重启与封号风险）', 'Enhanced Assist (Requires 2+2 · Risk Warning)'],
+  ['踏板模式、急刹双闪与电池预热均可直接使用，无需开启 2+2。', 'Pedal, Strobe & Preheat work independently without 2+2.'],
+  ['内置温度传感器 · 运行温度正常', 'Internal Sensor · Normal (< 75°C)'],
+  ['温度略高 · 建议保持通风', 'Warm · Keep Ventilated'],
+  ['⚠️ 温度偏高，建议检查散热或开启行车关 Wi-Fi', '⚠️ Hot · Check Airflow or Enable Auto-Off Wi-Fi'],
+  ['✅ 当前已连接车辆：上车后错接识别与硬件故障监测已全自动实时运行（无需手动操作；脉冲自检仅在拔下车端插头时显示）。',
+   '✅ Connected to vehicle: Live bus-swap & hardware error monitoring is running automatically.'],
+  ['仅接 USB 供电、尚未插车时点下方按钮，可提前查出 CANH/CANL 短路碰线、总线拉低或收发器/引脚异常；插上车后会自动转为实时错接与故障监测。',
+   'USB-only bench test (unplugged from car): detects CANH/CANL shorts, stuck-low buses, or transceiver/pin faults.'],
+  ['⚠️ 检测到总线疑似接反，已自动锁止发包！点入查看', '⚠️ Bus swap detected — TX auto-locked! Tap to inspect'],
+  ['⚠️ 检测到总线报错或短路异常，点入排查', '⚠️ Bus error or short detected — Tap to inspect'],
+  ['2+2 · 开', '2+2 · ON'],['2+2 · 关', '2+2 · OFF'],['已开启 2+2', '2+2 ON'],
+  ['实测', 'Act'],['请求', 'Req'],['档', 'L'],['关', 'Off'],
+  ['主驾', 'FL'],['副驾', 'FR'],['后左', 'RL'],['后中', 'RC'],['后右', 'RR'],
+  ['方向盘', 'Wheel'],['原车', 'Stock'],['普通 AP 已激活', 'Basic AP Active'],['NOA 已激活', 'NOA Active'],
+  ['车速未知', 'Speed --'],['温度未知', 'Temp --'],['等待 BMS 报文', 'Waiting for BMS'],
+  ['等待温度数据', 'Waiting for temp'],['等待 0x353 报文', 'Waiting 0x353'],['等待 0x395 报文', 'Waiting 0x395']
+];
+
+function trText(s) {
+  if (UI_LANG !== 'en' || typeof s !== 'string' || !s) return s;
+  const trimmed = s.trim();
+  if (I18N_EXACT[trimmed]) return s.replace(trimmed, I18N_EXACT[trimmed]);
+  let out = s;
+  for (const [zh, en] of I18N_REPLACE) {
+    if (out.includes(zh)) out = out.split(zh).join(en);
+  }
+  return out;
+}
+
+const _zhNodes = [];
+function collectStaticTextNodes() {
+  if (_zhNodes.length) return;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+  let n;
+  while ((n = walker.nextNode())) {
+    const p = n.parentElement;
+    if (!p || p.tagName === 'SCRIPT' || p.tagName === 'STYLE') continue;
+    const txt = n.nodeValue;
+    if (txt && /[\u4e00-\u9fa5]/.test(txt)) {
+      _zhNodes.push({node: n, zh: txt});
+    }
+  }
+}
+
+function applyStaticLang() {
+  collectStaticTextNodes();
+  for (const item of _zhNodes) {
+    item.node.nodeValue = (UI_LANG === 'en') ? trText(item.zh) : item.zh;
+  }
+  const btnL = $('btnLang');
+  if (btnL) btnL.textContent = (UI_LANG === 'en') ? '中' : 'EN';
+  document.documentElement.lang = (UI_LANG === 'en') ? 'en' : 'zh-CN';
+}
+
+function applyDynamicLang() {
+  if (UI_LANG !== 'en') return;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+  let n;
+  while ((n = walker.nextNode())) {
+    const p = n.parentElement;
+    if (!p || p.tagName === 'SCRIPT' || p.tagName === 'STYLE') continue;
+    if (n.nodeValue && /[\u4e00-\u9fa5]/.test(n.nodeValue)) {
+      n.nodeValue = trText(n.nodeValue);
+    }
+  }
+}
+
+function applyTheme() {
+  document.body.classList.toggle('light', UI_THEME === 'light');
+  const btnT = $('btnTheme');
+  if (btnT) btnT.textContent = (UI_THEME === 'light') ? '☾' : '☀';
+}
+
+function toggleTheme() {
+  UI_THEME = (UI_THEME === 'light') ? 'dark' : 'light';
+  localStorage.setItem('p4_theme', UI_THEME);
+  applyTheme();
+}
+
+function toggleLang() {
+  UI_LANG = (UI_LANG === 'en') ? 'zh' : 'en';
+  localStorage.setItem('p4_lang', UI_LANG);
+  applyStaticLang();
+  if (S) render(S);
+}
+
+applyTheme();
+applyStaticLang();
 fetchState();
 setInterval(fetchState, 500);
 </script>
