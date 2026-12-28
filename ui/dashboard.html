@@ -24,7 +24,7 @@
   --radius-lg: 18px;
 }
 
-body.light {
+html.light, body.light {
   --bg-top: #e7ebf3;
   --bg-mid: #f1f4f8;
   --bg-bot: #f5f7fa;
@@ -37,26 +37,86 @@ body.light {
   --txt-2: #5b6372;
   --txt-3: #8c95a6;
 }
-body.light .app-shell { background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 36%, var(--bg-bot) 100%); }
+body.light .app-shell,
+body.light .sub-inner { background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 36%, var(--bg-bot) 100%); }
 body.light .subview { background: var(--bg-bot); }
 body.light .sub-nav { background: rgba(245, 247, 250, 0.88); }
 body.light .gear-tag, body.light .bus-pills, body.light .hdr-chip { background: rgba(15, 23, 42, 0.06); }
-body.light .list-card, body.light .card-block, body.light .thm-card, body.light .climate-dock { box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045); }
-body.light .q-circle { background: #ffffff; border-color: rgba(15, 23, 42, 0.10); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); }
+body.light .bus-dot:not(.ok):not(.warn):not(.err) { background: #cbd5e1; }
+body.light .menu-group,
+body.light .climate-dock { background: #ffffff; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045); }
+body.light .list-card, body.light .card-block, body.light .thm-card { box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045); }
+body.light .q-icon { background: #ffffff; border-color: rgba(15, 23, 42, 0.10); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); color: #475569; }
+body.light .q-btn .q-lbl { color: #1e293b; }
+body.light .q-hint { color: #64748b; }
+body.light .q-btn.on-blue .q-icon { background: rgba(62, 106, 225, 0.12); border-color: rgba(62, 106, 225, 0.55); color: #2563eb; box-shadow: 0 2px 12px rgba(62, 106, 225, 0.18); }
+body.light .q-btn.on-blue .q-hint { color: #2563eb; }
+body.light .q-btn.on-heat .q-icon { background: rgba(234, 88, 12, 0.12); border-color: rgba(234, 88, 12, 0.55); color: #ea580c; box-shadow: 0 2px 12px rgba(234, 88, 12, 0.18); }
+body.light .q-btn.on-heat .q-hint { color: #ea580c; }
+body.light #qNag .q-icon .lock { background: #e2e8f0; color: #475569; }
 body.light .tswitch { background: #cbd5e1; }
 body.light .t-btn { background: #e8ecf4; color: #111318; }
 body.light .t-btn.primary { background: var(--blue); color: #fff; }
 body.light .t-btn.danger { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
 body.light .t-btn.warm { background: #ea580c; color: #fff; }
 body.light .t-input { background: #f8fafc; color: #111318; border-color: rgba(15, 23, 42, 0.15); }
+body.light .pin-cell { background: #f1f5f9; }
+body.light .pin-inputs input { background: #ffffff; border-color: rgba(15, 23, 42, 0.15); }
+body.light .t-range { background: #cbd5e1; }
+body.light .prog-track { background: #e2e8f0; }
 body.light .seg-bar { background: #e8ecf4; }
 body.light .seg-opt.active { background: #ffffff; color: #111318; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10); }
-body.light .modal-box { background: #ffffff; }
+body.light .modal-mask { background: rgba(15, 23, 42, 0.38); }
+body.light .modal-box { background: #ffffff; box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18); }
 body.light .toast { background: rgba(17, 19, 24, 0.90); color: #fff; }
+body.light #offline { background: #fef2f2; color: #b91c1c; border-top: 1px solid rgba(220, 38, 38, 0.22); }
 body.light .bus-tag { background: rgba(15, 23, 42, 0.07); color: #475569; }
 body.light .bus-tag.live { background: rgba(22, 163, 74, 0.14); color: #15803d; }
 body.light .bus-tag.warn { background: rgba(217, 119, 6, 0.14); color: #b45309; }
 body.light .bus-tag.err { background: rgba(220, 38, 38, 0.14); color: #b91c1c; }
+body.light #busAlertBox { background: rgba(245, 158, 11, 0.12) !important; border-color: rgba(217, 119, 6, 0.45) !important; }
+body.light #busAlertTitle { color: #b45309 !important; }
+body.light #busAlertDesc { color: #92400e !important; }
+body.light #driveHeading { color: #b45309 !important; }
+body.light .cabin-svg path[fill="#181b22"] { fill: #e2e8f0; stroke: rgba(15, 23, 42, 0.18); }
+body.light .cabin-svg path[fill="#111318"] { fill: #f1f5f9; stroke: rgba(15, 23, 42, 0.08); }
+body.light .cabin-svg path[fill="#1d212a"] { fill: #dce3ee; stroke: rgba(15, 23, 42, 0.12); }
+body.light .cabin-svg rect[fill="#282d3a"] { fill: #cbd5e1; stroke: rgba(15, 23, 42, 0.20); }
+body.light .cabin-svg rect[fill="#181a21"],
+body.light .cabin-svg rect[fill="#20232c"] { fill: #e2e8f0; stroke: rgba(15, 23, 42, 0.12); }
+body.light .cabin-svg rect[fill="#13151b"],
+body.light .cabin-svg circle[fill="#12141a"] { fill: #cbd5e1; stroke: rgba(15, 23, 42, 0.10); }
+body.light .cabin-svg rect[fill="#1f222a"] { fill: #ffffff; stroke: rgba(15, 23, 42, 0.15); }
+body.light .cabin-svg circle[fill="#232730"] { fill: #cbd5e1; stroke: rgba(15, 23, 42, 0.18); }
+body.light .cabin-svg rect[fill="#232630"] { fill: #e8edf5; stroke: rgba(15, 23, 42, 0.15); }
+body.light .cabin-svg #cTxtWheel { fill: #1e293b; }
+body.light .cabin-svg #leatherSeat stop:first-child { stop-color: #ffffff; }
+body.light .cabin-svg #leatherSeat stop:last-child { stop-color: #e8edf5; }
+body.light .cabin-svg path[stroke="rgba(255,255,255,0.11)"],
+body.light .cabin-svg path[stroke="rgba(255,255,255,0.14)"] { stroke: rgba(15, 23, 42, 0.16); }
+body.light .cabin-svg path[stroke="rgba(255,255,255,0.06)"] { stroke: rgba(15, 23, 42, 0.08); }
+body.light .cabin-svg rect[stroke="rgba(255,255,255,0.14)"] { stroke: rgba(15, 23, 42, 0.16); }
+body.light #view-thermal svg rect[fill="#0d1016"] { fill: #f8fafc; }
+body.light #view-thermal svg rect[stroke="#252a36"] { stroke: #cbd5e1; }
+body.light #view-thermal svg rect[fill="#161a24"],
+body.light #view-thermal svg rect[fill="#141821"],
+body.light #view-thermal svg rect[fill="#171b24"],
+body.light #view-thermal svg circle[fill="#171b24"] { fill: #ffffff; stroke: #cbd5e1; }
+body.light #view-thermal svg rect[fill="#0f131b"],
+body.light #view-thermal svg rect[fill="#1e293b"] { fill: #e2e8f0; stroke: #cbd5e1; }
+body.light #view-thermal svg line[stroke="#262c3a"] { stroke: #e2e8f0; }
+body.light #view-thermal svg text[fill="#f1f5f9"],
+body.light #view-thermal svg tspan[fill="#f1f5f9"],
+body.light #view-thermal svg text[fill="#e2e8f0"] { fill: #0f172a; }
+body.light #view-thermal svg text[fill="#cbd5e1"],
+body.light #view-thermal svg text[fill="#94a3b8"] { fill: #475569; }
+body.light #view-thermal svg text[fill="#4ade80"],
+body.light #view-thermal svg tspan[fill="#4ade80"] { fill: #15803d; }
+body.light #view-thermal svg text[fill="#93c5fd"],
+body.light #view-thermal svg tspan[fill="#60a5fa"] { fill: #2563eb; }
+body.light #view-thermal svg tspan[fill="#c084fc"] { fill: #7c3aed; }
+body.light #view-thermal svg text[fill="#38bdf8"] { fill: #0284c7; }
+body.light #view-thermal svg text[fill="#818cf8"] { fill: #4f46e5; }
 .hdr-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
 .hdr-mini-row { display: inline-flex; align-items: center; gap: 5px; }
 .hdr-chip {
@@ -1148,7 +1208,7 @@ button:disabled { cursor: default; }
           <path d="M62 82 Q170 54 278 82 L281 408 C281 432, 260 444, 170 444 C80 444, 59 432, 59 408 Z"
                 fill="#111318" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
 
-          <path d="M59 140 L53 140 L53 260 L59 260 M281 140 L287 140 L287 260 L281 260" stroke="rgba(255,255,255,0.11)" stroke-width="2"/>
+          <path d="M59 140 L53 140 L53 260 L59 260 M281 140 L287 140 L287 260 L281 260" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="2"/>
           <path d="M62 80 Q170 52 278 80 L272 110 Q170 98 68 110 Z" fill="#1d212a" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
           <path d="M72 104 Q170 93 268 104" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
 
@@ -2473,6 +2533,7 @@ function render(d) {
     wRingEl.setAttribute('stroke', '#454b59');
   }
 
+  const isLight = (UI_THEME === 'light');
   const seatNames = ['主驾','副驾','后左','后中','后右'];
   for (let i = 0; i < 5; i++) {
     const sv = c.htOn ? c.sHeat[i] : -1;
@@ -2485,12 +2546,12 @@ function render(d) {
       path.setAttribute('stroke', lvl === 3 ? 'rgba(255,87,51,0.65)' : 'rgba(249,115,22,0.5)');
     } else {
       glow.setAttribute('opacity', '0');
-      path.setAttribute('stroke', 'rgba(255,255,255,0.14)');
+      path.setAttribute('stroke', isLight ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.14)');
     }
     renderBaconWaves('cWaveS' + i, lvl);
     const mode = lvl < 0 ? '未知' : (sv < 0 ? '实测' : '请求') + (lvl ? lvl + '档' : '关');
     $('cTxtS' + i).textContent = seatNames[i] + '·' + mode;
-    document.getElementById('cTxtS' + i).setAttribute('fill', lvl > 0 ? '#f5f6f8' : '#8e939e');
+    document.getElementById('cTxtS' + i).setAttribute('fill', lvl > 0 ? (isLight ? '#b45309' : '#f5f6f8') : (isLight ? '#475569' : '#8e939e'));
   }
   setSw('swHtOn', c.htOn);
   // A forwarded request and a measured vehicle response are separate signals.
@@ -2871,15 +2932,18 @@ function applyDynamicLang() {
 }
 
 function applyTheme() {
-  document.body.classList.toggle('light', UI_THEME === 'light');
+  const isLight = (UI_THEME === 'light');
+  document.documentElement.classList.toggle('light', isLight);
+  document.body.classList.toggle('light', isLight);
   const btnT = $('btnTheme');
-  if (btnT) btnT.textContent = (UI_THEME === 'light') ? '☾' : '☀';
+  if (btnT) btnT.textContent = isLight ? '☾' : '☀';
 }
 
 function toggleTheme() {
   UI_THEME = (UI_THEME === 'light') ? 'dark' : 'light';
   localStorage.setItem('p4_theme', UI_THEME);
   applyTheme();
+  if (S) render(S);
 }
 
 function toggleLang() {
