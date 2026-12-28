@@ -54,7 +54,7 @@ struct AppConfig {
   uint8_t heatOverride;    // Master enable for custom wheel/seat heating overrides
   int8_t  wheelHeat;       // -1: Stock, 0: Off, 1: Auto, 2: Lvl1, 3: Lvl2
   int8_t  seatHeat[5];     // FL, FR, RL, RC, RR: -1: Stock, 0..3: Off..Lvl3
-  uint8_t heatConfigUnlock;
+  uint8_t wifiAutoOffDrive; // Auto-turn off Wi-Fi AP in D/R gear to reduce heat (reuses retired heatConfigUnlock slot)
   uint8_t battPreheat;     // Runtime only (resets to false on power-up)
   uint8_t battTargetC;     // 25..45 degC
   int8_t  pedalMode;       // -1: Stock, 0: Chill, 1: Standard, 2: Sport
@@ -101,7 +101,7 @@ struct AppConfig {
     heatOverride = false;
     wheelHeat = -1;
     for (int i = 0; i < 5; ++i) seatHeat[i] = -1;
-    heatConfigUnlock = false;
+    wifiAutoOffDrive = false;
     battPreheat      = false;
     battTargetC      = 35;
     pedalMode        = -1;
@@ -203,7 +203,7 @@ public:
           snprintf(key, sizeof(key), "sh_%d", i);
           cfg.seatHeat[i] = p.getChar(key, cfg.seatHeat[i]);
         }
-        cfg.heatConfigUnlock = p.getBool("ht_unl", cfg.heatConfigUnlock);
+        cfg.wifiAutoOffDrive = false;
         cfg.battPreheat      = false;
         cfg.battTargetC      = constrain(p.getUChar("bat_t", 35), 25, 45);
         cfg.pedalMode        = p.getChar("pedal", cfg.pedalMode);
@@ -223,6 +223,7 @@ public:
     if (cfg.battTargetC<25 || cfg.battTargetC>45) cfg.battTargetC=35;
     if (cfg.pedalMode < -1 || cfg.pedalMode>2) cfg.pedalMode=-1;
     if (cfg.brakeStrobeMode>2) cfg.brakeStrobeMode=0;
+    if (cfg.wifiAutoOffDrive>1) cfg.wifiAutoOffDrive=0;
     cfg.fastBootRestore=0;
     if (cfg.wheelHeat < -1 || cfg.wheelHeat>3) cfg.wheelHeat=-1;
     for (auto& seat:cfg.seatHeat) if (seat < -1 || seat>3) seat=-1;

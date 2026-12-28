@@ -31,21 +31,7 @@ public:
         PIN_SDIO_D0, PIN_SDIO_D1, PIN_SDIO_D2, PIN_SDIO_D3,
         PIN_SLAVE_RESET);
 
-    bool wifiOk = false;
-    if (WiFi.mode(WIFI_AP)) {
-      WiFi.softAPConfig(localIp, gateway, subnet);
-      const char* pass = (strlen(gConfig.cfg.wifiPass) >= 8) ? gConfig.cfg.wifiPass : nullptr;
-      int hidden       = gConfig.cfg.wifiHidden ? 1 : 0;
-      if (WiFi.softAP(gConfig.cfg.wifiSsid, pass, 1, hidden, 4)) {
-        delay(80);
-        if (WiFi.getMode() == WIFI_AP) {
-          wifiOk     = true;
-          activeMode = NET_MODE_WIFI_AP;
-        }
-      }
-    }
-
-    if (wifiOk) return;
+    if (startWifiAp()) return;
 
     // Step 2: No Wi-Fi co-processor detected (e.g. Waveshare ESP32-P4-ETH-M) -> fallback to RMII Ethernet
     bool ethStarted = ETH.begin(
@@ -108,13 +94,67 @@ public:
   }
 
   uint8_t connectedClients() const {
-    if (activeMode == NET_MODE_WIFI_AP) return WiFi.softAPgetStationNum();
+    if (activeMode == NET_MODE_WIFI_AP) return _wifiPausedForDrive ? 0 : WiFi.softAPgetStationNum();
     if (activeMode == NET_MODE_ETH)     return ETH.linkUp() ? 1 : 0;
     return 0;
   }
 
+  // Called on Core 0 from loop(): auto-disables Wi-Fi AP after 3s in D/R gear to cut RF heat,
+  // and automatically restores AP when back in Park, idle/asleep, or when feature is turned off.
+  void tickDriveWifiPower(bool enabled, bool inDriveOrRev, bool inParkOrIdle, uint32_t nowMs) {
+    if (activeMode != NET_MODE_WIFI_AP) return;
+    if (!enabled) {
+      _driveSinceMs = 0;
+      if (_wifiPausedForDrive) {
+        startWifiAp();
+        _wifiPausedForDrive = false;
+      }
+      return;
+    }
+    if (!_wifiPausedForDrive) {
+      if (inDriveOrRev) {
+        if (_driveSinceMs == 0) _driveSinceMs = nowMs;
+        else if (nowMs - _driveSinceMs >= 3000U) {
+          WiFi.softAPdisconnect(true);
+          WiFi.mode(WIFI_OFF);
+          _wifiPausedForDrive = true;
+          _driveSinceMs = 0;
+        }
+      } else {
+        _driveSinceMs = 0;
+      }
+    } else {
+      if (inParkOrIdle) {
+        if (startWifiAp()) {
+          _wifiPausedForDrive = false;
+        }
+      }
+    }
+  }
+
 private:
   dhcps_t* _ethDhcps = nullptr;
+  bool     _wifiPausedForDrive = false;
+  uint32_t _driveSinceMs = 0;
+
+  bool startWifiAp() {
+    IPAddress localIp(192, 168, 4, 1);
+    IPAddress gateway(192, 168, 4, 1);
+    IPAddress subnet(255, 255, 255, 0);
+    if (!WiFi.mode(WIFI_AP)) return false;
+    WiFi.softAPConfig(localIp, gateway, subnet);
+    const char* pass = (strlen(gConfig.cfg.wifiPass) >= 8) ? gConfig.cfg.wifiPass : nullptr;
+    int hidden       = gConfig.cfg.wifiHidden ? 1 : 0;
+    if (!WiFi.softAP(gConfig.cfg.wifiSsid, pass, 1, hidden, 4)) return false;
+    // Lower cabin TX power to 11 dBm: full signal inside car, ~35-40% less RF heat, harder to spot outside
+    WiFi.setTxPower(WIFI_POWER_11dBm);
+    delay(80);
+    if (WiFi.getMode() == WIFI_AP) {
+      activeMode = NET_MODE_WIFI_AP;
+      return true;
+    }
+    return false;
+  }
 };
 
 extern NetManager gNet;

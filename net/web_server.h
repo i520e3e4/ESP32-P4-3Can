@@ -285,6 +285,7 @@ private:
     j += "\"txPins\":[" + String(c.canTx[0]) + "," + String(c.canTx[1]) + "," + String(c.canTx[2]) + "],";
     j += "\"rxPins\":[" + String(c.canRx[0]) + "," + String(c.canRx[1]) + "," + String(c.canRx[2]) + "],";
     j += "\"wfHide\":" + String(c.wifiHidden ? 1 : 0) + ",";
+    j += "\"wfDriveOff\":" + String(c.wifiAutoOffDrive ? 1 : 0) + ",";
     j += "\"ssid\":";
     appendEscapedJson(j, c.wifiSsid);
     j += "},";
@@ -369,6 +370,7 @@ private:
       live.brakeStrobeMode=next.brakeStrobeMode;
       live.battTargetC=next.battTargetC;
       live.summon85m=next.summon85m;
+      live.wifiAutoOffDrive=next.wifiAutoOffDrive;
       gState.expire(millis());
       gFeatures.battPreheat.tick(millis());
     }

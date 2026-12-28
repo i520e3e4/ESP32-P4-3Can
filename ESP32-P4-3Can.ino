@@ -102,6 +102,20 @@ void loop() {
     RuntimeLock lock;
     gConfig.savedSnap = snap;
   }
+  static uint32_t lastWifiChkMs = 0;
+  const uint32_t nowLoop = millis();
+  if (!maintenance && (nowLoop - lastWifiChkMs >= 250U)) {
+    lastWifiChkMs = nowLoop;
+    bool wfDriveOff = false, inDriveOrRev = false, inParkOrIdle = false;
+    {
+      RuntimeLock lock;
+      wfDriveOff = gConfig.cfg.wifiAutoOffDrive != 0;
+      inDriveOrRev = gState.gearValid && (gState.gear == 4 || gState.gear == 2);
+      const bool busesSilent = !gState.isRoleFresh(BUS_CHASSIS, nowLoop) && !gState.isRoleFresh(BUS_PARTY, nowLoop);
+      inParkOrIdle = (gState.gearValid && gState.gear == 1) || busesSilent;
+    }
+    gNet.tickDriveWifiPower(wfDriveOff, inDriveOrRev, inParkOrIdle, nowLoop);
+  }
   gWeb.tick();
   delay(2);
 }

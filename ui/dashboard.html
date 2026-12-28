@@ -1361,6 +1361,17 @@ button:disabled { cursor: default; }
 
         <button class="t-btn primary" style="width:100%;margin-top:12px" onclick="saveWifiConfig()">保存无线设置（自动重启热点生效）</button>
       </div>
+
+      <div class="sec-label">低功耗与散热管理（即时生效）</div>
+      <div class="card-block">
+        <div class="ctrl-row" style="padding:0;border-bottom:none">
+          <div>
+            <div class="c-title">行车自动关闭 Wi-Fi（挂 D/R 挡降温）</div>
+            <div class="c-desc">已默认开启 11 dBm 车内低功耗发射。开启此项后，挂入 D/R 挡 3 秒自动关闭热点大幅降低发热，挂回 P 挡自动恢复热点（不影响 CAN 辅助功能）。</div>
+          </div>
+          <button id="swWfDriveOff" class="tswitch" role="switch" aria-label="行车自动关闭 Wi-Fi" onclick="toggleBool('wfDriveOff', '行车自动关 Wi-Fi')"></button>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -1739,7 +1750,7 @@ let generation = 0;
 let rebootPending = false;
 let editingTarget = false;
 const MOCK_STATE = {
-  ver: "1.2.1", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
+  ver: "1.2.2", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
   serviceReady: 1, basicAp: 0, apRaw: 2, strobe: 0, effPedal: -1,
   bValid: 1, bMeasured: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   bRequestValid: 1, bRequested: 0, bHeatValid: 1, bReason: "仅演示，不向车辆发送请求",
@@ -1763,7 +1774,7 @@ const MOCK_STATE = {
     dmsOff: 0, fsdViz: 0, vizPause: 1, fbRst: 1, apChill: 0, pedal: -1, brkMode: 0, sum85: 0, noa: 0,
     wHeat: -1, sHeat: [-1,-1,-1,-1,-1], htOn: 0, bPre: 0, bTgt: 35,
     txPins: [20,22,26], rxPins: [21,23,27],
-    wfHide: 0, ssid: "ESP32-P4-3CAN"
+    wfHide: 0, wfDriveOff: 0, ssid: "ESP32-P4-3CAN"
   },
   net: {mode: "WIFI", ip: "192.168.4.1", clients: 1}
 };
@@ -2456,7 +2467,10 @@ function render(d) {
   document.getElementById('wifiModeBadge').textContent =
     d.net.mode === 'ETH' ? '当前运行于：有线以太网 (ETH)' : ('当前运行于：Wi-Fi 热点（已连接 ' + d.net.clients + ' 台设备）');
   document.getElementById('wifiIpDesc').textContent =
-    '网关管理地址：http://' + d.net.ip + (c.wfHide ? ' · 当前已开启隐藏热点广播' : '');
+    '网关管理地址：http://' + d.net.ip + (d.net.mode === 'ETH' ? '' : ' · 发射功率 11 dBm 低功耗') +
+    (c.wfHide ? ' · 已隐藏 SSID' : '');
+  setSw('swWfDriveOff', c.wfDriveOff);
+  if ($('swWfDriveOff')) $('swWfDriveOff').disabled = !c.mdlOk;
 
   if (!wifiFormDirty) {
     document.getElementById('ssidInp').value = c.ssid || '';
@@ -2624,7 +2638,7 @@ async function fetchState() {
       if ($('heroApLanes')) $('heroApLanes').setAttribute('opacity', '0');
       if ($('subSvcMode')) $('subSvcMode').textContent = '状态已过期';
       document.querySelectorAll('#segPedal .seg-opt,#segBrake .seg-opt').forEach(el => { el.disabled = true; });
-      for (const id of ['qNag','qLane','qBatt','qAssist','swAssist','swApChill','swAssistChill','btnDrive','btnBattPre','swHtOn','drvTgtRange']) {
+      for (const id of ['qNag','qLane','qBatt','qAssist','swAssist','swApChill','swAssistChill','btnDrive','btnBattPre','swHtOn','drvTgtRange','swWfDriveOff']) {
         const el = $(id);
         if (el) el.disabled = true;
       }

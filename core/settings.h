@@ -61,6 +61,7 @@ inline const char* applySetting(AppConfig& c, const char* key, const char* value
   if (!strcmp(key,"assist"))       { c.assist = n; return nullptr; }
   if (!strcmp(key,"htOn"))         { if (!n) c.stopCabinHeat(); else c.heatOverride = true; return nullptr; }
   if (!strcmp(key,"bPre"))         { c.battPreheat = n; return nullptr; }
+  if (!strcmp(key,"wfDriveOff"))   { c.wifiAutoOffDrive = n; return nullptr; }
 
   // 2+2 EAP-dependent features (require assist == 1)
   if (!strcmp(key,"burst331") || !strcmp(key,"blinker") || !strcmp(key,"fsdViz") ||
