@@ -415,6 +415,14 @@ private:
     reply(ok ? 200 : 409, ok ? "已提交请求，请在车机确认结果" : err.c_str());
   }
 
+  static bool isDrivingBlocked() {
+    RuntimeLock lock;
+    gState.expire(millis());
+    if (gState.speedValid && fabsf(gState.speedKph) >= 0.5f) return true;
+    if (gState.gearValid && (gState.gear == 2 || gState.gear == 3 || gState.gear == 4)) return true;
+    return false;
+  }
+
   void pauseRequests(bool keep331ForOta = false) {
     RuntimeLock lock;
     const bool keep = keep331ForOta && gConfig.cfg.driveEnabled() && gState.isPark() &&
@@ -438,6 +446,8 @@ private:
       String action=_srv.arg("action");
       if (_srv.args()!=1 || (action!="reset" && action!="reboot"))
         return reply(400,"不支持的系统操作");
+      if (isDrivingBlocked())
+        return reply(409,"行车中禁止重启或恢复出厂，请挂入 P 挡停稳后操作");
       pauseRequests();
       if (action=="reset" && !gConfig.factoryReset()) {
         resumeMonitoring();
@@ -481,6 +491,8 @@ private:
       }
       return reply(200,"");
     }
+    if (isDrivingBlocked())
+      return reply(409,"行车中禁止更改车型、引脚或重启热点，请挂入 P 挡停稳后操作");
     pauseRequests();
     if (!gConfig.save(next)) {
       resumeMonitoring();
@@ -507,6 +519,7 @@ private:
     if (up.status==UPLOAD_FILE_START) {
       if (!isPageRequest(false)) return stopUpload("请求已拒绝");
       if (_uploadOpen || maintenance) return stopUpload("请一次上传一个固件");
+      if (isDrivingBlocked()) return stopUpload("行车中禁止 OTA 升级，请挂入 P 挡停稳后操作");
       _otaErr="";
       _received=0;
       if (up.name!="firmware" || !up.filename.endsWith(".bin"))

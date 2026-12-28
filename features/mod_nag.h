@@ -18,8 +18,9 @@ public:
     if (id != 0x370 || dlc != 8 || role == BUS_BODY) return;
     if (!gConfig.cfg.modelConfirmed || !gConfig.cfg.nagKiller || !_pulsing) return;
 
-    // Abort immediately if AP turned off, speed/torque unknown, car stopped, or driver steers
-    if (!gState.isApActive() || !gState.speedValid || gState.speedKph < 0.5f ||
+    // Abort immediately if AP turned off, braking, non-D gear, speed/torque unknown, stopped, or driver steers
+    if (!gState.isApActive() || gState.brakeApplied || (gState.gearValid && gState.gear != 4) ||
+        !gState.speedValid || gState.speedKph < 0.5f ||
         !gState.torqueValid || fabsf(gState.driverTorqueNm) > 1.25f) {
       _pulsing = false;
       return;
@@ -43,8 +44,8 @@ public:
     rawTrq = constrain(rawTrq, 100, 4000);
     CanCodec::setBitsBE(out, 19, 12, static_cast<uint32_t>(rawTrq));
 
-    // EPAS3P_handsOnLevel: 38|2@1+ -> 1
-    CanCodec::setBitsLE(out, 38, 2, 1U);
+    // EPAS3P_handsOnLevel: 38|2@1+ -> 1 (preventive) or 2 (urgent clear)
+    CanCodec::setBitsLE(out, 38, 2, _handsOnLevel);
 
     CanCodec::signChecksumLastByte(0x370, out, 8);
     gCan.sendFrame(role, 0x370, out, 8);
@@ -52,6 +53,7 @@ public:
 
   void tick(uint32_t nowMs) {
     if (!gConfig.cfg.modelConfirmed || !gConfig.cfg.nagKiller || !gState.isApActive() ||
+        gState.brakeApplied || (gState.gearValid && gState.gear != 4) ||
         !gState.speedValid || gState.speedKph < 0.5f || !gState.torqueValid) {
       _pulsing = false;
       return;
@@ -69,18 +71,27 @@ public:
       return;
     }
 
-    // Trigger promptly on DAS hands-on request (>=2) or gently every 9.2s preventively
-    bool urgentNag  = (gState.handsOnState >= 2) && ((nowMs - _lastPulseMs) >= 1400);
-    bool preventive = ((nowMs - _lastPulseMs) >= 9200);
+    // Trigger promptly on DAS hands-on request (>=2) or gently every 7.0..10.5s preventively
+    bool urgentNag  = (gState.handsOnState >= 2) && ((nowMs - _lastPulseMs) >= 900U);
+    bool preventive = ((nowMs - _lastPulseMs) >= _nextPreventiveMs);
 
     if (urgentNag || preventive) {
       _pulsing     = true;
       _lastPulseMs = nowMs;
       _positiveDir = !_positiveDir;
-      // Organic variation in duration (220..300 ms) and amplitude (0.68..0.86 Nm)
-      uint32_t jitter    = (nowMs ^ (pulseCount * 73U)) & 0x3FU;
-      _pulseEndMs        = nowMs + 220U + (jitter % 80U);
-      _targetAmplitudeNm = 0.68f + (static_cast<float>(jitter % 19U) * 0.01f);
+      uint32_t jitter = (nowMs ^ (pulseCount * 73U)) & 0xFFU;
+      if (urgentNag) {
+        // Stronger clear pulse when AP actually raises hands-on prompt (still far below ~2.5-3.2 Nm disengage)
+        _pulseEndMs        = nowMs + 450U + (jitter % 170U); // 450..620 ms
+        _targetAmplitudeNm = 1.25f + (static_cast<float>(jitter % 31U) * 0.01f); // 1.25..1.55 Nm
+        _handsOnLevel      = 2U;
+      } else {
+        // Gentle preventive pulse with randomized 7.0..10.5s cadence
+        _pulseEndMs        = nowMs + 320U + (jitter % 120U); // 320..440 ms
+        _targetAmplitudeNm = 0.95f + (static_cast<float>(jitter % 21U) * 0.01f); // 0.95..1.15 Nm
+        _handsOnLevel      = 1U;
+      }
+      _nextPreventiveMs = 7000U + ((jitter * 137U) % 3501U); // 7.0..10.5 s
       pulseCount++;
     }
   }
@@ -90,7 +101,9 @@ public:
 private:
   bool     _pulsing           = false;
   bool     _positiveDir       = true;
-  float    _targetAmplitudeNm = 0.75f;
+  uint8_t  _handsOnLevel      = 1U;
+  float    _targetAmplitudeNm = 1.00f;
   uint32_t _pulseEndMs        = 0;
   uint32_t _lastPulseMs       = 0;
+  uint32_t _nextPreventiveMs  = 8500U;
 };

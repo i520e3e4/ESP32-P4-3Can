@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <ETH.h>
+#include <esp_wifi.h>
 #include <esp_netif.h>
 #include <esp_netif_net_stack.h>
 #include <dhcpserver/dhcpserver.h>
@@ -99,15 +100,14 @@ public:
     return 0;
   }
 
-  // Called on Core 0 from loop(): auto-disables Wi-Fi AP after 3s in D/R gear to cut RF heat,
-  // and automatically restores AP when back in Park, idle/asleep, or when feature is turned off.
+  // Called on Core 0 from loop(): pauses Wi-Fi RF via esp_wifi_stop() after 3s in D/R gear
+  // without tearing down esp_netif / DHCP / ESP-Hosted, and resumes cleanly in Park or idle.
   void tickDriveWifiPower(bool enabled, bool inDriveOrRev, bool inParkOrIdle, uint32_t nowMs) {
     if (activeMode != NET_MODE_WIFI_AP) return;
     if (!enabled) {
       _driveSinceMs = 0;
       if (_wifiPausedForDrive) {
-        startWifiAp();
-        _wifiPausedForDrive = false;
+        if (resumeWifiRadio()) _wifiPausedForDrive = false;
       }
       return;
     }
@@ -115,9 +115,9 @@ public:
       if (inDriveOrRev) {
         if (_driveSinceMs == 0) _driveSinceMs = nowMs;
         else if (nowMs - _driveSinceMs >= 3000U) {
-          WiFi.softAPdisconnect(true);
-          WiFi.mode(WIFI_OFF);
-          _wifiPausedForDrive = true;
+          if (esp_wifi_stop() == ESP_OK) {
+            _wifiPausedForDrive = true;
+          }
           _driveSinceMs = 0;
         }
       } else {
@@ -125,7 +125,7 @@ public:
       }
     } else {
       if (inParkOrIdle) {
-        if (startWifiAp()) {
+        if (resumeWifiRadio()) {
           _wifiPausedForDrive = false;
         }
       }
@@ -136,6 +136,20 @@ private:
   dhcps_t* _ethDhcps = nullptr;
   bool     _wifiPausedForDrive = false;
   uint32_t _driveSinceMs = 0;
+
+  bool resumeWifiRadio() {
+    if (esp_wifi_start() != ESP_OK) return false;
+    WiFi.setTxPower(WIFI_POWER_11dBm);
+    delay(80);
+    esp_netif_t* apNetif = WiFi.AP.netif();
+    if (apNetif) {
+      esp_netif_dhcp_status_t st = ESP_NETIF_DHCP_INIT;
+      if (esp_netif_dhcps_get_status(apNetif, &st) == ESP_OK && st != ESP_NETIF_DHCP_STARTED) {
+        esp_netif_dhcps_start(apNetif);
+      }
+    }
+    return true;
+  }
 
   bool startWifiAp() {
     IPAddress localIp(192, 168, 4, 1);

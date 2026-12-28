@@ -16,6 +16,7 @@ public:
     _reinforce3FDPending = false;
     _chassisWasFresh     = false;
     _last331BurstMs      = 0;
+    _retry331Left        = 0;
   }
 
   bool takePendingSnapshot(CanSnapshotBlob& out) {
@@ -64,6 +65,8 @@ public:
       if (gConfig.cfg.driveEnabled() && isNonDrivingGear() && d[0] != wantByte0) {
         send331Override(d, dlc, 0x12U);
         _last331BurstMs = nowMs;
+        _retry331Left   = 3U;
+        _nextRetry331Ms = nowMs + 200U;
       }
       return;
     }
@@ -115,6 +118,16 @@ public:
       }
     }
 
+    // Event-driven 3-shot 200 ms follow-up reinforcement after each genuine 0x331 (non-driving gear only)
+    if (!gConfig.cfg.driveEnabled() || !isNonDrivingGear()) {
+      _retry331Left = 0;
+    } else if (_retry331Left > 0 && gState.f331_apTier.valid && nowMs >= _nextRetry331Ms) {
+      --_retry331Left;
+      _nextRetry331Ms = nowMs + 200U;
+      _last331BurstMs = nowMs;
+      send331Override(gState.f331_apTier.data, gState.f331_apTier.dlc, 0x12U);
+    }
+
     // Optional Park-only 100 ms periodic EAP 0x331 keep-alive (default OFF; D/R/N strictly follow-on-RX)
     if (gConfig.cfg.driveEnabled() && (gConfig.cfg.apTierMode & 0x08U) && gState.isPark() &&
         gState.f331_apTier.valid && (nowMs - _last331BurstMs >= 100)) {
@@ -126,6 +139,8 @@ public:
 private:
   bool            _chassisWasFresh     = false;
   uint32_t        _last331BurstMs      = 0;
+  uint8_t         _retry331Left        = 0;
+  uint32_t        _nextRetry331Ms      = 0;
   bool            _reinforce3FDPending = false;
   uint8_t         _reinforceMux        = 0;
   uint32_t        _reinforce3FDAtMs    = 0;
