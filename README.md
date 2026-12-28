@@ -14,6 +14,7 @@ A clean-room, 3-channel Tesla CAN gateway firmware for **ESP32-P4** (C6 Wi-Fi 6 
 > 2. **Warranty & Account Risk**: Enabling tier overrides (`0x331` / 2+2 EAP) or modifying CAN signals may **void your manufacturer warranty** and carries a risk of **automaker backend detection, VIN flagging, or feature suspension/bans**.
 > 3. **Legal Compliance**: You are solely responsible for ensuring compliance with all applicable local traffic laws and vehicle modification regulations.
 > 4. **No Warranty**: This software is provided **"AS IS"**, without warranty of any kind, express or implied. By flashing or using this firmware, you assume **100% of all risks and consequences**. The author accepts no liability for any direct or indirect damages, vehicle faults, accidents, or losses.
+> 5. **Trademark Notice**: This project is **not affiliated with, authorized by, or endorsed by Tesla, Inc.** All trademarks, brand names, and model names mentioned herein belong to their respective owners.
 
 ---
 
