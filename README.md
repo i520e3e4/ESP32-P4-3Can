@@ -18,16 +18,16 @@ A clean-room, 3-channel Tesla CAN gateway firmware for **ESP32-P4** (C6 Wi-Fi 6 
 
 ---
 
-## Supported Hardware (v1.2.1)
+## Supported Hardware (v1.2.2)
 
 All images are built with `16MB` partition layout (`app3M_fat9M_16MB`), universally compatible with both **16MB and 32MB** ESP32-P4 boards:
 
 | Release Image | Target Hardware | Connectivity |
 | --- | --- | --- |
-| `ESP32-P4-3Can-v1.2.1-C6-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C6 / ETH-M | Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
-| `ESP32-P4-3Can-v1.2.1-C6-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + C6 / ETH-M | Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
-| `ESP32-P4-3Can-v1.2.1-C5-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C5 / ETH-M | Dual-band Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
-| `ESP32-P4-3Can-v1.2.1-C5-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + C5 / ETH-M | Dual-band Wi-Fi 6 AP (auto-fallback to RMII Ethernet + built-in DHCP server) |
+| `ESP32-P4-3Can-v1.2.2-C6-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C6 / ETH-M | Wi-Fi 6 AP (11 dBm low-power, optional auto-off in D/R, ETH + DHCP fallback) |
+| `ESP32-P4-3Can-v1.2.2-C6-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + C6 / ETH-M | Wi-Fi 6 AP (11 dBm low-power, optional auto-off in D/R, ETH + DHCP fallback) |
+| `ESP32-P4-3Can-v1.2.2-C5-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C5 / ETH-M | Dual-band Wi-Fi 6 AP (11 dBm low-power, optional auto-off in D/R, ETH + DHCP fallback) |
+| `ESP32-P4-3Can-v1.2.2-C5-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + C5 / ETH-M | Dual-band Wi-Fi 6 AP (11 dBm low-power, optional auto-off in D/R, ETH + DHCP fallback) |
 
 ---
 
@@ -99,7 +99,7 @@ python3 tools/flash_mac.py --target rev3   # or --target rev1 / --target c5 / --
 *(Add `--erase` for a full flash wipe. By default `flash_mac.py` preserves existing NVS settings.)*
 
 ### Connecting to the Web Dashboard
-- **Wi-Fi AP (Default)**: SSID `ESP32-P4-3CAN`, Password `12345678` (change it in **Wi-Fi Settings** after first login; hidden SSID is supported).
+- **Wi-Fi AP (Default)**: SSID `ESP32-P4-3CAN`, Password `12345678` (runs at 11 dBm low-power cabin TX; supports hidden SSID and optional auto-off in D/R gear to reduce heat).
 - **Wired Ethernet Fallback (ETH-M)**: Plug an Ethernet cable directly into your laptop/phone; the built-in DHCP server automatically assigns `192.168.4.2–20` (no manual IP setup required).
 - Open **`http://192.168.4.1/`**, select your **Vehicle Architecture**, and save.
 

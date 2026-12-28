@@ -18,16 +18,16 @@
 
 ---
 
-## 支持的硬件板型（v1.2.1）
+## 支持的硬件板型（v1.2.2）
 
 所有固件均采用 `16MB` 分区布局（`app3M_fat9M_16MB`），**16MB 与 32MB 的 ESP32-P4 开发板通用**：
 
 | Release 完整线刷包 | 适用硬件 | 网络连接 |
 | --- | --- | --- |
-| `ESP32-P4-3Can-v1.2.1-C6-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C6 / ETH-M | Wi-Fi 6 热点（无 C6 时自动回退有线 ETH + 内置 DHCP） |
-| `ESP32-P4-3Can-v1.2.1-C6-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + C6 / ETH-M | Wi-Fi 6 热点（无 C6 时自动回退有线 ETH + 内置 DHCP） |
-| `ESP32-P4-3Can-v1.2.1-C5-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C5 / ETH-M | 双频 Wi-Fi 6 热点（无 C5 时自动回退有线 ETH + 内置 DHCP） |
-| `ESP32-P4-3Can-v1.2.1-C5-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + C5 / ETH-M | 双频 Wi-Fi 6 热点（无 C5 时自动回退有线 ETH + 内置 DHCP） |
+| `ESP32-P4-3Can-v1.2.2-C6-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C6 / ETH-M | Wi-Fi 6 热点（11 dBm 低功耗 + 可选行车自动关 + 有线 ETH 自动回退） |
+| `ESP32-P4-3Can-v1.2.2-C6-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + C6 / ETH-M | Wi-Fi 6 热点（11 dBm 低功耗 + 可选行车自动关 + 有线 ETH 自动回退） |
+| `ESP32-P4-3Can-v1.2.2-C5-WIFI6-ETH-REV3.FULLFLASH.merged.bin` | ESP32-P4 Rev 3.x + C5 / ETH-M | 双频 Wi-Fi 6 热点（11 dBm 低功耗 + 可选行车自动关 + 有线 ETH 自动回退） |
+| `ESP32-P4-3Can-v1.2.2-C5-WIFI6-ETH-REV1.FULLFLASH.merged.bin` | ESP32-P4 Rev 1.x + C5 / ETH-M | 双频 Wi-Fi 6 热点（11 dBm 低功耗 + 可选行车自动关 + 有线 ETH 自动回退） |
 
 ---
 
@@ -99,7 +99,7 @@ python3 tools/flash_mac.py --target rev3   # C6 Rev3；可选 --target rev1 / --
 *（默认分段刷写并保留原有配置；如需清空配置恢复出厂，在末尾加 `--erase`。）*
 
 ### 连接管理页面
-- **Wi-Fi 热点**：默认名称 `ESP32-P4-3CAN`，默认密码 `12345678`（连上后建议在「无线设置」中自行修改，支持隐藏 SSID）。
+- **Wi-Fi 热点**：默认名称 `ESP32-P4-3CAN`，默认密码 `12345678`（默认 11 dBm 车内低功耗发射，支持隐藏 SSID 及挂 D/R 挡自动关闭降温）。
 - **有线网口（ETH-M）**：网线直连电脑或手机即可自动获取 `192.168.4.2–20`（内置 DHCP 服务器，无需手动配静态 IP）。
 - 浏览器访问 **`http://192.168.4.1/`**，首次进入先选择对应**车型架构**保存重启即可使用。
 
