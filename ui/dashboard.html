@@ -1128,6 +1128,18 @@ button:disabled { cursor: default; }
           </div>
           <button id="swAssist" class="tswitch" role="switch" aria-label="开启辅助增强" aria-checked="false" disabled onclick="toggleAssist()"></button>
         </div>
+        <div id="rowFbRst" class="ctrl-row" style="flex-direction:column;align-items:stretch;gap:8px">
+          <div>
+            <div class="c-title">冷启动抢发策略 (0x331)</div>
+            <div class="c-desc">用于测试不同冷启动发包时机对车机唤醒重启的影响（默认关闭，仅非行驶挡位生效）</div>
+          </div>
+          <select id="selFbRst" class="t-input" style="padding:10px 12px;font-size:13px" onchange="setFbRst(this.value)">
+            <option value="0">关闭（仅原车 0x331 跟发）</option>
+            <option value="1">收到首帧抢发 1 次</option>
+            <option value="2">收到首帧抢发持续 3 秒</option>
+            <option value="3">开机立即抢发持续 3 秒</option>
+          </select>
+        </div>
         <div id="rowBurst331" class="ctrl-row" style="display:none">
           <div>
             <div class="c-title">P 挡 100ms 周期补发 (0x331)</div>
@@ -1340,7 +1352,7 @@ button:disabled { cursor: default; }
         <div id="rowHlStrobe" class="ctrl-row" style="padding:14px 0 0;margin-top:12px;border-top:1px solid var(--border);border-bottom:none">
           <div>
             <div class="c-title">灯光拨杆长按 1 秒远光爆闪</div>
-            <div class="c-desc">向怀里拉住左侧灯光拨杆满 1 秒立即开始高频远光爆闪（约 7 Hz），松手后继续保持，再拨一下拨杆立即停止（最长 10 秒自动停）；日常轻拉闪灯与向前推切换远/近光不受干扰</div>
+            <div class="c-desc">向怀里拉住左侧灯光拨杆满 1 秒立即开始高频远光爆闪（约 6 次/秒），松手即停（单次最长 5 秒自动停）；日常轻拉闪灯与远/近光切换不受干扰。</div>
           </div>
           <button id="swHlStrobe" role="switch" aria-label="灯光拨杆长按 1 秒远光爆闪" class="tswitch" onclick="toggleBool('hlStrobe', '远光爆闪')"></button>
         </div>
@@ -1858,14 +1870,14 @@ let pinFormDirty  = false;
 let pendingWfHide = 0;
 
 const $ = id => document.getElementById(id);
-const driveKeys = ['burst331','blinker','fsdViz','vizPause'];
+const driveKeys = ['burst331','blinker','fsdViz','vizPause','fbRst'];
 let writing = false;
 let reading = false;
 let generation = 0;
 let rebootPending = false;
 let editingTarget = false;
 const MOCK_STATE = {
-  ver: "1.2.3", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
+  ver: "1.2.4", target: "C6-WIFI6-ETH-REV3", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
   serviceReady: 1, basicAp: 0, apRaw: 2, strobe: 0, effPedal: -1,
   bValid: 1, bMeasured: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   bRequestValid: 1, bRequested: 0, bHeatValid: 1, bReason: "仅演示，不向车辆发送请求",
@@ -2084,6 +2096,13 @@ function toggleAssist() {
     true,
     () => apiSet({assist:1}, '辅助增强 (2+2) 已开启')
   );
+}
+
+function setFbRst(v) {
+  if (!S) return;
+  if (!S.cfg.assist) { showToast('请先开启「辅助增强 (2+2)」'); return; }
+  const names = ['已关闭冷启动抢发','已设为：收到首帧抢发 1 次','已设为：收到首帧抢发持续 3 秒','已设为：开机立即抢发持续 3 秒'];
+  return apiSet({fbRst: Number(v)}, names[Number(v)] || '已保存抢发策略');
 }
 
 function toggleDriveBool(key, label) {
@@ -2441,6 +2460,13 @@ function render(d) {
   setDriveRow('rowHlStrobe', 'swHlStrobe', c.hlStrobe, c.mdlOk);
 
   // 2+2 EAP-dependent features: locked until assist is ON
+  const rowFbRst = $('rowFbRst');
+  if (rowFbRst) rowFbRst.classList.toggle('is-locked', !active);
+  const selFbRst = $('selFbRst');
+  if (selFbRst) {
+    selFbRst.disabled = !active;
+    selFbRst.value = String(c.fbRst ?? 0);
+  }
   setDriveRow('rowBurst331', 'swBurst331', c.burst331, active);
   setDriveRow('rowBlinker', 'swBlinker', c.blinker, active);
   setDriveRow('rowFsdViz', 'swFsdViz', c.fsdViz, active);
@@ -2765,7 +2791,7 @@ async function fetchState() {
       if ($('heroApLanes')) $('heroApLanes').setAttribute('opacity', '0');
       if ($('subSvcMode')) $('subSvcMode').textContent = '状态已过期';
       document.querySelectorAll('#segPedal .seg-opt,#segBrake .seg-opt').forEach(el => { el.disabled = true; });
-      for (const id of ['qNag','qLane','qBatt','qAssist','swAssist','swApChill','swAssistChill','btnDrive','btnBattPre','swHtOn','drvTgtRange','swWfDriveOff']) {
+      for (const id of ['qNag','qLane','qBatt','qAssist','swAssist','selFbRst','swApChill','swAssistChill','btnDrive','btnBattPre','swHtOn','drvTgtRange','swWfDriveOff']) {
         const el = $(id);
         if (el) el.disabled = true;
       }
@@ -2810,7 +2836,10 @@ const I18N_EXACT = {
   '开启自定义加热':'Enable Custom Cabin Heating','加速踏板响应模式':'Acceleration Pedal Mode',
   '原厂':'Stock','舒适':'Chill','标准':'Standard','运动':'Sport',
   '急刹双闪':'Emergency Brake Light Strobe','关闭':'Off','重刹触发':'Hard Brake','灵敏预警':'Sensitive',
-  '灯光拨杆长按 1 秒远光爆闪':'1s Stalk Pull High-Beam Strobe (~7 Hz)',
+  '灯光拨杆长按 1 秒远光爆闪':'1s Stalk Pull High-Beam Strobe',
+  '柔和':'Gentle','强力':'Intense',
+  '向怀里拉住左侧灯光拨杆满 1 秒立即开始高频远光爆闪（约 6 次/秒），松手即停（单次最长 5 秒自动停）；日常轻拉闪灯与远/近光切换不受干扰。':'Hold left stalk pulled for 1s for rapid high-beam strobe (~6 Hz); stops on release (5s max cap). Normal flash/toggle unaffected.',
+  '已保存远光爆闪设置':'High-beam strobe mode saved',
   '电池温度与预热请求':'Battery Temperature & Preheating','预热停止目标温度':'Preheat Target Temp',
   '请求电池预热':'Start Battery Preheat','停止预热请求':'Stop Battery Preheat',
   '网关请求':'Gateway Request','车端热功率请求':'Vehicle Heat Demand','车辆加热反馈':'Actual Stator Heat',
@@ -2829,7 +2858,16 @@ const I18N_EXACT = {
   '保存无线设置（自动重启热点生效）':'Save Wi-Fi Settings (Reboots AP)',
   '低功耗与散热管理（即时生效）':'Low-Power & Thermal Control (Instant)',
   '行车自动关闭 Wi-Fi（挂 D/R 挡降温）':'Auto-Disable Wi-Fi in D/R Gear',
-  '无线固件刷写':'Wireless Firmware Update (OTA)','升级后恢复默认设置':'Factory Reset After Update',
+  '无线固件刷写':'Wireless Firmware Update (OTA)',
+  '在线检查更新':'Online Update Check',
+  '自动匹配本机板型':'Auto-matches your board variant',
+  '仅在 P 挡驻车时使用：填写手机热点或家里 2.4G Wi-Fi（有线网口可留空），临时联网检查并手动确认下载更新，不常驻联网。':'Park-only: enter a phone hotspot or 2.4G Wi-Fi (leave blank on ETH) to temporarily check and manually confirm updates.',
+  '上网 Wi-Fi':'Uplink Wi-Fi','Wi-Fi 密码':'Wi-Fi Pass','连接并检查更新':'Connect & Check Update',
+  '下载并在线升级':'Download & Install Update','确认在线下载并升级':'Confirm Online Update','确认升级':'Install Now',
+  '正在连接网络并检查更新...':'Connecting & checking server...','请先点击检查更新':'Please check for updates first',
+  '请输入可用于上网的 Wi-Fi 或手机热点名称':'Enter a 2.4G Wi-Fi or phone hotspot SSID',
+  '正在下载并校验固件，约需 15–30 秒，请勿断电...':'Downloading & verifying firmware (15–30s), keep power on...',
+  '暂无更新说明':'No release notes','检查更新失败':'Update check failed','在线升级失败':'Online update failed','升级后恢复默认设置':'Factory Reset After Update',
   '选择 .OTA.bin 升级包':'Select .OTA.bin Firmware','设备电源与重置':'Power & Reset',
   '重启网关':'Reboot Gateway','恢复出厂设置':'Factory Reset',
   '三路 CAN 总线实时通信（超 3 秒无原车帧自动静默锁止零发包）':'3-Channel CAN Status (3s Silence Auto-Lock)',
@@ -2852,6 +2890,17 @@ const I18N_EXACT = {
   '与动力设置中的同一开关同步':'Synced with the Auto-Chill switch in Powertrain settings.',
   '仅在非行驶 (P 挡) 改写 0x331 解锁高速导航变道 (NOA)、召唤与自动泊车，存在账号风控与重启风险。':'Rewrites 0x331 in Park only to unlock NOA, Summon & Autopark. Carries account & cold-boot reboot risks.',
   'P 挡 100ms 周期补发 (0x331)':'Park 100ms Periodic 0x331 Keep-Alive',
+  '冷启动抢发策略 (0x331)':'Cold-Boot 0x331 Pre-Send Strategy',
+  '用于测试不同冷启动发包时机对车机唤醒重启的影响（默认关闭，仅非行驶挡位生效）':'Test different cold-boot 0x331 timing strategies (off by default, Park/idle only).',
+  '关闭（仅原车 0x331 跟发）':'Off (Follow stock 0x331 only)',
+  '收到首帧抢发 1 次':'Single-shot on first CHASSIS frame',
+  '收到首帧抢发持续 3 秒':'3s burst on first CHASSIS frame',
+  '开机立即抢发持续 3 秒':'Immediate 3s burst at boot',
+  '已关闭冷启动抢发':'Cold-boot pre-send disabled',
+  '已设为：收到首帧抢发 1 次':'Set: Single-shot on first frame',
+  '已设为：收到首帧抢发持续 3 秒':'Set: 3s burst on first frame',
+  '已设为：开机立即抢发持续 3 秒':'Set: Immediate 3s boot burst',
+  '已保存抢发策略':'Pre-send strategy saved',
   '默认关闭（仅监听到原车 0x331 时紧跟补发）；若 P 挡偶发掉配置或重启再按需开启，行驶中自动停发':'Off by default (follow-on-RX only); enable only if Park drops config. Automatically stops while driving.',
   'NOA 规划变道并等待转向灯确认时，自动补发转向灯完成超车':'Automatically triggers the blinker when NOA proposes a lane change awaiting confirmation.',
   '仅置位纯渲染位 bit 37（不置位 FSD 行为位 bit 46），避免阻断普通 AP 激活':'Sets visualization-only bit 37 (never FSD behavior bit 46) so Basic AP stays unaffected.',
@@ -2966,7 +3015,7 @@ const I18N_REPLACE = [
   ['⚠️ 检测到总线接反，已自动锁止零发包', '⚠️ Bus Swap Detected — TX Auto-Locked'],
   ['⚠️ 检测到硬件或总线异常，请先排查接线', '⚠️ Hardware / Bus Fault — Check Wiring'],
   ['已请求预热至 ', 'Preheat -> '],['舒适踏板', 'Chill Pedal'],['标准踏板', 'Std Pedal'],['运动踏板', 'Sport Pedal'],
-  ['自动舒适', 'Auto-Chill'],['急刹双闪', 'Brake Strobe'],['远光爆闪', 'HB Strobe'],
+  ['自动舒适', 'Auto-Chill'],['急刹双闪', 'Brake Strobe'],['柔和爆闪', 'Gentle Strobe'],['强力爆闪', 'Intense Strobe'],['远光爆闪', 'HB Strobe'],
   ['P挡100ms', 'P-100ms'],['自动超车', 'Auto-Overtake'],['扩展渲染', 'Ext-Viz'],
   ['原车请求', 'Stock'],['自动', 'Auto'],['关闭', 'Off'],['原厂', 'Stock'],['未知', 'N/A'],
   ['智驾主板', 'AP Board'],['摄像头', 'Camera'],['智驾芯片', 'AP SoC'],
@@ -3004,6 +3053,11 @@ const I18N_REPLACE = [
   ['主驾', 'FL'],['副驾', 'FR'],['后左', 'RL'],['后中', 'RC'],['后右', 'RR'],
   ['方向盘', 'Wheel'],['原车', 'Stock'],['普通 AP 已激活', 'Basic AP Active'],['NOA 已激活', 'NOA Active'],
   ['车速未知', 'Speed --'],['温度未知', 'Temp --'],['等待 BMS 报文', 'Waiting for BMS'],
+  ['本机板型：', 'Board: '],[' · 自动匹配对应固件', ' · Auto-Matched'],
+  ['发现新版本 ', 'New Version Available: '],['（当前 ', ' (Current '],
+  ['当前已是最新版本 ', 'Up to Date: '],['（可重新刷写）', ' (Reinstallable)'],
+  ['已匹配板型 ', 'Matched Target: '],
+  ['将在线下载 ', 'Download '],[' 并自动校验签名与板型。请保持 P 挡驻车与供电稳定。', ' online with signature & board verification. Keep vehicle parked and powered.'],
   ['等待温度数据', 'Waiting for temp'],['等待 0x353 报文', 'Waiting 0x353'],['等待 0x395 报文', 'Waiting 0x395']
   ,['经典双拨杆架构', 'Dual-Stalk (2019–2024)'],['无拨杆按键架构', 'Stalkless (Highland)'],
   ['单左转向拨杆架构', 'Single Stalk (Juniper)'],['单左拨杆架构', 'Single Stalk (Juniper)'],
@@ -3074,6 +3128,10 @@ function applyStaticLang() {
   }
   const passEl = $('passInp');
   if (passEl) passEl.placeholder = (UI_LANG === 'en') ? 'Leave blank to keep (min 8 chars)' : '不修改请留空 (至少 8 位)';
+  const staSsidEl = $('staSsidInp');
+  if (staSsidEl) staSsidEl.placeholder = (UI_LANG === 'en') ? 'Phone hotspot or 2.4G Wi-Fi SSID' : '手机热点或 2.4G Wi-Fi 名称';
+  const staPassEl = $('staPassInp');
+  if (staPassEl) staPassEl.placeholder = (UI_LANG === 'en') ? 'Leave blank if open' : '无密码请留空';
   document.title = (UI_LANG === 'en') ? 'ESP32-P4-3Can Smart Gateway' : 'ESP32-P4-3Can 智控网关';
   const btnL = $('btnLang');
   if (btnL) btnL.textContent = (UI_LANG === 'en') ? '中' : 'EN';
@@ -3090,6 +3148,94 @@ function applyDynamicLang() {
     if (n.nodeValue && /[\u4e00-\u9fa5]/.test(n.nodeValue)) {
       n.nodeValue = trText(n.nodeValue);
     }
+  }
+}
+
+let _cloudCheckedVer = '';
+async function checkCloudOta() {
+  if (!S) { showToast('等待网关状态'); return; }
+  const st = $('cloudStatus');
+  const box = $('cloudOtaBox');
+  const btn = $('btnCloudCheck');
+  if (IS_LOCAL_PREVIEW) {
+    _cloudCheckedVer = '1.2.4';
+    box.style.display = 'block';
+    $('cloudVerTitle').textContent = trText('发现新版本 v1.2.4（当前 v' + S.ver + '）');
+    $('cloudNotes').textContent = (UI_LANG === 'en') ? 'Preview sample release notes.' : '本地预览示例更新日志。';
+    st.textContent = '';
+    return;
+  }
+  const ssid = ($('staSsidInp')?.value || '').trim();
+  const pass = $('staPassInp')?.value || '';
+  if (S.net?.mode !== 'ETH' && !ssid) {
+    showToast('请输入可用于上网的 Wi-Fi 或手机热点名称');
+    return;
+  }
+  if (ssid) {
+    localStorage.setItem('p4_sta_ssid', ssid);
+    localStorage.setItem('p4_sta_pass', pass);
+  }
+  btn.disabled = true;
+  st.textContent = trText('正在连接网络并检查更新...');
+  box.style.display = 'none';
+  try {
+    const d = await requestJson('/api/ota_check', {
+      method: 'POST',
+      headers: {'Content-Type':'application/x-www-form-urlencoded', 'X-P4-Request':'1'},
+      body: new URLSearchParams({ssid, pass}).toString()
+    }, 25000);
+    _cloudCheckedVer = d.ver || '';
+    box.style.display = 'block';
+    const notes = (UI_LANG === 'en') ? (d.notesEn || d.notesZh || '') : (d.notesZh || d.notesEn || '');
+    $('cloudVerTitle').textContent = d.hasUpdate
+      ? trText('发现新版本 v' + d.ver + '（当前 v' + d.cur + '）')
+      : trText('当前已是最新版本 v' + d.ver + '（可重新刷写）');
+    $('cloudNotes').textContent = notes || trText('暂无更新说明');
+    st.textContent = trText('已匹配板型 ' + (d.target || ''));
+  } catch (e) {
+    st.textContent = trText(e.message || '检查更新失败');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function askCloudPull() {
+  if (!_cloudCheckedVer) { showToast('请先点击检查更新'); return; }
+  const wipe = $('swOtaWipe').classList.contains('on');
+  openModal(
+    '确认在线下载并升级',
+    '将在线下载 v' + _cloudCheckedVer + ' 并自动校验签名与板型。请保持 P 挡驻车与供电稳定。' +
+      (wipe ? '此次会清空设置，重启后热点密码将恢复为 12345678。' : ''),
+    '确认升级',
+    wipe,
+    () => runCloudPull(wipe)
+  );
+}
+
+async function runCloudPull(wipe) {
+  if (IS_LOCAL_PREVIEW) { showToast('预览模式不上传固件'); return; }
+  if (!beginWrite()) return;
+  const st = $('cloudStatus');
+  const btnPull = $('btnCloudPull');
+  const btnChk = $('btnCloudCheck');
+  btnPull.disabled = true;
+  btnChk.disabled = true;
+  st.textContent = trText('正在下载并校验固件，约需 15–30 秒，请勿断电...');
+  try {
+    const d = await requestJson('/api/ota_pull', {
+      method: 'POST',
+      headers: {'Content-Type':'application/x-www-form-urlencoded', 'X-P4-Request':'1'},
+      body: new URLSearchParams({wipe: wipe ? '1' : '0'}).toString()
+    }, 90000);
+    st.textContent = trText(d.msg || '在线升级已校验并写入，正在重启');
+    waitForRestart(wipe ? '升级已确认，请用默认密码 12345678 重连热点' : '升级已确认，正在重启网关');
+  } catch (e) {
+    st.textContent = trText(e.message || '在线升级失败');
+    showToast(e.message || '在线升级失败');
+    btnPull.disabled = false;
+    btnChk.disabled = false;
+  } finally {
+    writing = false;
   }
 }
 

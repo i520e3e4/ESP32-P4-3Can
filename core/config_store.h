@@ -224,12 +224,15 @@ public:
     if (cfg.pedalMode < -1 || cfg.pedalMode>2) cfg.pedalMode=-1;
     if (cfg.brakeStrobeMode>2) cfg.brakeStrobeMode=0;
     if (cfg.wifiAutoOffDrive>1) cfg.wifiAutoOffDrive=0;
-    cfg.fastBootRestore=0;
+    if (cfg.fastBootRestore>3) cfg.fastBootRestore=0;
     if (cfg.wheelHeat < -1 || cfg.wheelHeat>3) cfg.wheelHeat=-1;
     for (auto& seat:cfg.seatHeat) if (seat < -1 || seat>3) seat=-1;
-    // Preserve valid v1.1.x bit flags (tlssc=1, autoLc=4, burst331=8, hlStrobe=16); clear legacy values on upgrade.
+    // Preserve valid bit flags (tlssc=1, autoLc=4, burst331=8, hlStrobe=16); normalize old hlStrobe=2 (bit 5) to bit 4.
     if (!current) cfg.apTierMode = 0;
-    else cfg.apTierMode &= 0x1DU;
+    else {
+      if (cfg.apTierMode & 0x20U) cfg.apTierMode = (cfg.apTierMode & ~0x20U) | 0x10U;
+      cfg.apTierMode &= 0x1DU;
+    }
     cfg.summon85m=false;
     cfg.battPreheat=false;
     cfg.heatOverride=false;

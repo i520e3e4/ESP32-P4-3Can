@@ -48,6 +48,12 @@ inline const char* applySetting(AppConfig& c, const char* key, const char* value
     c.brakeStrobeMode = n;
     return nullptr;
   }
+  if (!strcmp(key,"fbRst")) {
+    if (!c.driveEnabled()) return "请先开启「辅助增强 (2+2)」";
+    if (!parseNumber(value,0,3,n)) return bad;
+    c.fastBootRestore = n;
+    return nullptr;
+  }
 
   if (!parseNumber(value,0,1,n)) return bad;
 

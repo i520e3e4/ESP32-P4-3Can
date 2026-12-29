@@ -124,6 +124,11 @@ private:
 
     j += '{';
     j += "\"ver\":\"" FW_VERSION "\",";
+#ifdef P4_BUILD_VARIANT
+    j += "\"target\":\"" P4_BUILD_VARIANT "\",";
+#else
+    j += "\"target\":\"UNKNOWN\",";
+#endif
     j += "\"up\":" + String(nowMs / 1000UL) + ",";
     j += "\"gear\":\"";
     j += _view.gearLabel();
@@ -590,6 +595,7 @@ private:
       return reply(500,"升级已写入，但清除设置失败，设备将重启",true);
     reply(200,"固件已写入，重启后请核对版本",true);
   }
+
 };
 
 extern AppWebServer gWeb;

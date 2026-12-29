@@ -44,66 +44,47 @@ public:
       return;
     }
 
-    // 3. SCCM_leftStalk (0x249, 4B) - Hold PULL 1s to start high-beam strobe immediately (~7 Hz),
-    // keep strobing after release, flick again to stop (10s max safety cap)
+    // 3. SCCM_leftStalk (0x249, 4B) - Hold PULL 1s to start crisp 80ms (~6.25 Hz) high-beam strobe,
+    // stop immediately on release (5s max safety cap). 80ms stays cleanly above VCFRONT debounce.
     if (id == 0x249 && dlc == 4 && role == BUS_BODY) {
       if (!(gConfig.cfg.apTierMode & 0x10U) || profileIsStalkless(gConfig.cfg.profile)) {
         _hbStrobeActive      = false;
-        _hbWaitRelease       = false;
         _hbBlockUntilRelease = false;
         _hbPullStartMs       = 0;
         return;
       }
       const uint8_t hb = (d[1] >> 4) & 0x03U; // 0=IDLE, 1=PULL (flash), 2=PUSH (high/low toggle)
+      if (hb != 1U) {
+        // Released (or switched to PUSH): stop strobe immediately and clear lockout
+        _hbStrobeActive      = false;
+        _hbBlockUntilRelease = false;
+        _hbPullStartMs       = 0;
+        return;
+      }
+      if (_hbBlockUntilRelease) return; // Held past 5s safety cap; wait for release
+
       if (!_hbStrobeActive) {
-        if (_hbBlockUntilRelease) {
-          if (hb == 0U) _hbBlockUntilRelease = false;
-          _hbPullStartMs = 0;
-          return;
-        }
-        if (hb == 1U) {
-          if (_hbPullStartMs == 0) _hbPullStartMs = nowMs;
-          else if (nowMs - _hbPullStartMs >= 1000U) {
-            _hbStrobeActive  = true;
-            _hbWaitRelease   = true;
-            _hbStrobeStartMs = nowMs;
-            _hbLastTxMs      = 0;
-          }
-        } else {
-          _hbPullStartMs = 0; // Normal PUSH toggle or <1s flash: untouched
+        if (_hbPullStartMs == 0) _hbPullStartMs = nowMs;
+        else if (nowMs - _hbPullStartMs >= 1000U) {
+          _hbStrobeActive  = true;
+          _hbStrobeStartMs = nowMs;
+          _hbLastTxMs      = 0;
         }
       }
       if (_hbStrobeActive) {
-        if (_hbWaitRelease) {
-          if (hb == 0U) _hbWaitRelease = false;
-        } else if (hb == 1U || hb == 2U) {
-          // Flick stalk again (PULL or PUSH) -> stop strobe immediately
+        // Auto-stop after 5s safety cap while held
+        if (nowMs - _hbStrobeStartMs >= 5000U) {
           _hbStrobeActive      = false;
           _hbBlockUntilRelease = true;
           _hbPullStartMs       = 0;
           return;
         }
-        // Auto-stop after 10s safety cap
-        if (nowMs - _hbStrobeStartMs >= 10000U) {
-          _hbStrobeActive      = false;
-          _hbWaitRelease       = false;
-          _hbBlockUntilRelease = (hb != 0U);
-          _hbPullStartMs       = 0;
-          return;
-        }
-        // Start strobing immediately at 1s (even while still holding PULL), and continue seamlessly after release.
-        // 70ms half-period (~7.1 Hz) gives crisp fast flashes while staying safely above VCFRONT 0x249 debounce.
         if (nowMs - _hbLastTxMs >= 15U) {
           _hbLastTxMs = nowMs;
-          const bool flashOn = (((nowMs - _hbStrobeStartMs) / 70U) & 1U) == 1U;
+          const bool flashOn = (((nowMs - _hbStrobeStartMs) / 80U) & 1U) == 1U;
           const uint8_t wantHb = flashOn ? 1U : 0U;
           if (hb != wantHb) {
-            uint8_t out[4];
-            memcpy(out, d, 4);
-            uint8_t cnt = (out[1] + 1U) & 0x0FU;
-            out[1] = static_cast<uint8_t>((out[1] & 0xC0U) | (wantHb << 4) | cnt);
-            CanCodec::signLeftStalk249(out);
-            if (gCan.sendFrame(BUS_BODY, 0x249, out, 4)) txHlStrobeCount++;
+            sendHb249(d, wantHb);
           }
         }
       }
@@ -131,9 +112,18 @@ public:
     if (!(gConfig.cfg.apTierMode & 0x10U) || maintenance) {
       _hbStrobeActive = false;
       _hbPullStartMs  = 0;
-    } else if (_hbStrobeActive && (nowMs - _hbStrobeStartMs >= 10000U)) {
-      _hbStrobeActive = false;
-      _hbPullStartMs  = 0;
+    } else if (_hbStrobeActive) {
+      if (nowMs - _hbStrobeStartMs >= 5000U) {
+        _hbStrobeActive      = false;
+        _hbBlockUntilRelease = true;
+        _hbPullStartMs       = 0;
+      } else if (gState.f249_leftStalk.valid && gState.f249_leftStalk.dlc == 4 &&
+                 (nowMs - _hbLastTxMs >= 15U)) {
+        // Active 15ms cadence keeps 80ms (~6.25 Hz) strobe edges sharp without 40ms RX jitter
+        _hbLastTxMs = nowMs;
+        const bool flashOn = (((nowMs - _hbStrobeStartMs) / 80U) & 1U) == 1U;
+        sendHb249(gState.f249_leftStalk.data, flashOn ? 1U : 0U);
+      }
     }
     if (!gConfig.cfg.modelConfirmed || !gConfig.cfg.brakeStrobeMode || maintenance ||
         !gState.gearValid || gState.gear!=4 || !gState.speedValid || !gState.brakeValid) {
@@ -180,10 +170,18 @@ public:
   bool isHlStrobeActive() const { return _hbStrobeActive; }
 
 private:
+  void sendHb249(const uint8_t base[4], uint8_t wantHb) {
+    uint8_t out[4];
+    memcpy(out, base, 4);
+    uint8_t cnt = (out[1] + 1U) & 0x0FU;
+    out[1] = static_cast<uint8_t>((out[1] & 0xC0U) | (wantHb << 4) | cnt);
+    CanCodec::signLeftStalk249(out);
+    if (gCan.sendFrame(BUS_BODY, 0x249, out, 4)) txHlStrobeCount++;
+  }
+
   bool     _strobeActive    = false;
   uint32_t _strobeUntilMs   = 0;
   bool     _hbStrobeActive      = false;
-  bool     _hbWaitRelease       = false;
   bool     _hbBlockUntilRelease = false;
   uint32_t _hbPullStartMs   = 0;
   uint32_t _hbStrobeStartMs = 0;

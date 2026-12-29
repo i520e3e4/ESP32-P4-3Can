@@ -3,5 +3,8 @@ build/
 .build_cache/
 dist/
 tools/.c5_sdk_cache/
+tools/ota_secret.local
+tools/ota_server.local
+tools/.online_ota_backup/
 *.pyc
 __pycache__/

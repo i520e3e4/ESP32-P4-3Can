@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 #define FW_NAME    "ESP32-P4-3Can"
-#define FW_VERSION "1.2.3"
+#define FW_VERSION "1.2.4"
 
 // Logical CAN bus roles across vehicle architectures
 enum BusRole : uint8_t {
