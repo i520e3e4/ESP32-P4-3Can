@@ -95,47 +95,141 @@ public:
   }
 
   uint8_t connectedClients() const {
-    if (activeMode == NET_MODE_WIFI_AP) return _wifiPausedForDrive ? 0 : WiFi.softAPgetStationNum();
+    if (activeMode == NET_MODE_WIFI_AP) return _wifiStopped ? 0 : WiFi.softAPgetStationNum();
     if (activeMode == NET_MODE_ETH)     return ETH.linkUp() ? 1 : 0;
     return 0;
   }
 
-  // Called on Core 0 from loop(): pauses Wi-Fi RF via esp_wifi_stop() after 3s in D/R gear
-  // without tearing down esp_netif / DHCP / ESP-Hosted, and resumes cleanly in Park or idle.
-  void tickDriveWifiPower(bool enabled, bool inDriveOrRev, bool inParkOrIdle, uint32_t nowMs) {
+  // Called on Core 0 from loop(): manages Wi-Fi RF power via esp_wifi_stop()/esp_wifi_start()
+  // without tearing down esp_netif / DHCP / ESP-Hosted.
+  // Built-in default safety:
+  //   - Vehicle sleep (ever saw car traffic, then silent >=30s with 0 clients) -> auto off, auto resume on wake
+  //   - High temp (>=78C with 0 clients) -> auto off, allow resume <=68C
+  // Optional toggles:
+  //   - driveOffEn: off after 3s in D/R gear, resume on Park
+  //   - idleOffEn: off after 10 min with 0 clients; resume on Park brake tap, shift back to P, or vehicle wake
+  void tickWifiPower(bool driveOffEn, bool idleOffEn, bool inDriveOrRev, bool inPark,
+                     bool brakeNow, bool anyBusFresh, float socTempC, uint32_t nowMs) {
     if (activeMode != NET_MODE_WIFI_AP) return;
-    if (!enabled) {
-      _driveSinceMs = 0;
-      if (_wifiPausedForDrive) {
-        if (resumeWifiRadio()) _wifiPausedForDrive = false;
+
+    if (anyBusFresh) _everSawCar = true;
+    const bool wokeFromSleep = (!_prevAnyBusFresh && anyBusFresh);
+    const bool enteredPark   = (!_prevInPark && inPark);
+    const bool parkBrakeTap  = (inPark && brakeNow && !_prevBrake);
+    _prevAnyBusFresh = anyBusFresh;
+    _prevInPark      = inPark;
+    _prevBrake       = brakeNow;
+
+    if (isfinite(socTempC)) {
+      if (!_thermalLocked && socTempC >= 78.0f) _thermalLocked = true;
+      else if (_thermalLocked && socTempC <= 68.0f) _thermalLocked = false;
+    }
+
+    const uint8_t clients = _wifiStopped ? 0 : WiFi.softAPgetStationNum();
+    if (clients > 0) {
+      _idleSinceMs   = 0;
+      _silentSinceMs = 0;
+    }
+
+    const bool wakeEvent = wokeFromSleep || enteredPark || parkBrakeTap;
+    if (wakeEvent) {
+      _idleSinceMs   = nowMs;
+      _silentSinceMs = 0;
+    }
+
+    if (_wifiStopped) {
+      const bool blockedByDrive   = driveOffEn && inDriveOrRev;
+      const bool blockedBySleep   = _everSawCar && !anyBusFresh;
+      bool shouldResume = false;
+      if (!_thermalLocked && !blockedByDrive && !blockedBySleep) {
+        if (_stopReason == STOP_DRIVE   && (!driveOffEn || inPark || !inDriveOrRev)) shouldResume = true;
+        else if (_stopReason == STOP_SLEEP   && anyBusFresh)                         shouldResume = true;
+        else if (_stopReason == STOP_THERMAL)                                        shouldResume = true;
+        else if (_stopReason == STOP_IDLE    && (!idleOffEn || wakeEvent))           shouldResume = true;
+      }
+      if (shouldResume && resumeWifiRadio()) {
+        _wifiStopped   = false;
+        _stopReason    = STOP_NONE;
+        _driveSinceMs  = 0;
+        _silentSinceMs = 0;
+        _idleSinceMs   = nowMs;
       }
       return;
     }
-    if (!_wifiPausedForDrive) {
-      if (inDriveOrRev) {
-        if (_driveSinceMs == 0) _driveSinceMs = nowMs;
-        else if (nowMs - _driveSinceMs >= 3000U) {
-          if (esp_wifi_stop() == ESP_OK) {
-            _wifiPausedForDrive = true;
-          }
-          _driveSinceMs = 0;
-        }
-      } else {
-        _driveSinceMs = 0;
+
+    // Currently running: check stop conditions in priority order
+    // 1. Optional: D/R driving auto-off (3s debounce)
+    if (driveOffEn && inDriveOrRev) {
+      if (_driveSinceMs == 0) _driveSinceMs = nowMs;
+      else if (nowMs - _driveSinceMs >= 3000U) {
+        stopWifiRadio(STOP_DRIVE);
+        return;
       }
     } else {
-      if (inParkOrIdle) {
-        if (resumeWifiRadio()) {
-          _wifiPausedForDrive = false;
-        }
+      _driveSinceMs = 0;
+    }
+
+    // Never drop an active client for thermal/sleep/idle
+    if (clients > 0) return;
+
+    // 2. Default safety: high SoC temperature protection (>=78C)
+    if (_thermalLocked) {
+      stopWifiRadio(STOP_THERMAL);
+      return;
+    }
+
+    // 3. Default safety: vehicle entered sleep (ever saw car traffic, now silent >=30s)
+    if (_everSawCar && !anyBusFresh) {
+      if (_silentSinceMs == 0) _silentSinceMs = nowMs;
+      else if (nowMs - _silentSinceMs >= 30000U) {
+        stopWifiRadio(STOP_SLEEP);
+        return;
       }
+    } else {
+      _silentSinceMs = 0;
+    }
+
+    // 4. Optional: no connected client idle timeout (10 minutes)
+    if (idleOffEn) {
+      if (_idleSinceMs == 0) _idleSinceMs = nowMs;
+      else if (nowMs - _idleSinceMs >= 600000UL) {
+        stopWifiRadio(STOP_IDLE);
+        return;
+      }
+    } else {
+      _idleSinceMs = 0;
     }
   }
 
 private:
-  dhcps_t* _ethDhcps = nullptr;
-  bool     _wifiPausedForDrive = false;
-  uint32_t _driveSinceMs = 0;
+  enum WifiStopReason : uint8_t {
+    STOP_NONE    = 0,
+    STOP_DRIVE   = 1,
+    STOP_SLEEP   = 2,
+    STOP_THERMAL = 3,
+    STOP_IDLE    = 4
+  };
+
+  dhcps_t*       _ethDhcps        = nullptr;
+  bool           _wifiStopped     = false;
+  WifiStopReason _stopReason      = STOP_NONE;
+  bool           _everSawCar      = false;
+  bool           _prevAnyBusFresh = false;
+  bool           _prevInPark      = false;
+  bool           _prevBrake       = false;
+  bool           _thermalLocked   = false;
+  uint32_t       _driveSinceMs    = 0;
+  uint32_t       _silentSinceMs   = 0;
+  uint32_t       _idleSinceMs     = 0;
+
+  void stopWifiRadio(WifiStopReason reason) {
+    if (esp_wifi_stop() == ESP_OK) {
+      _wifiStopped   = true;
+      _stopReason    = reason;
+      _driveSinceMs  = 0;
+      _silentSinceMs = 0;
+    }
+  }
 
   bool resumeWifiRadio() {
     if (esp_wifi_start() != ESP_OK) return false;

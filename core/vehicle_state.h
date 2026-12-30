@@ -3,6 +3,7 @@
 #include "board_config.h"
 #include "can_codec.h"
 #include "config_store.h"
+#include "diag_log.h"
 
 struct CachedCanFrame {
   uint8_t  data[8]   = {0};
@@ -17,6 +18,7 @@ struct BusTelemetry {
   uint32_t txFrames      = 0;
   uint32_t silentBlocked = 0;
   uint32_t lastRealRxMs  = 0;
+  uint32_t lastOwnIdMs   = 0;
   uint32_t rxErr         = 0;
   uint32_t txErr         = 0;
   uint32_t busErr        = 0;
@@ -186,6 +188,13 @@ public:
     return false;
   }
 
+  void logDiag(DiagEventType type, uint8_t detail, uint8_t raw0 = 0, uint8_t raw1 = 0, uint32_t nowMs = 0) const {
+    gDiag.pushRaw(static_cast<uint8_t>(type), detail, apState, alcState, turnSignal,
+                  handsOnState, apValid, anyRoleMismatch(), gConfig.cfg.busAutoMap != 0,
+                  brakeApplied, speedValid, speedKph, torqueValid, driverTorqueNm,
+                  raw0, raw1, nowMs ? nowMs : millis());
+  }
+
   // Topology changes, sleep and recovery end the old session. Keep counters,
   // not liveness or previously accepted evidence.
   void invalidate() {
@@ -193,6 +202,7 @@ public:
     for (unsigned i = 0; i < BUS_COUNT; ++i) {
       clean.bus[i] = bus[i];
       clean.bus[i].lastRealRxMs = 0;
+      clean.bus[i].lastOwnIdMs  = 0;
       clean.bus[i].sessionRx = clean.bus[i].sessionStartMs = 0;
       clean.bus[i].detectedRole = 0xFF;
       clean.bus[i].mismatchHits = 0;
@@ -294,11 +304,15 @@ public:
     else if (id == 0x257 || id == 0x370) expRole = BUS_PARTY;
     if (expRole != 0xFF) {
       if (expRole == role) {
+        bus[role].lastOwnIdMs  = nowMs;
         bus[role].mismatchHits = 0;
         bus[role].detectedRole = role;
-      } else {
+      } else if (bus[role].lastOwnIdMs == 0 || (nowMs - bus[role].lastOwnIdMs > 3000U)) {
         if (bus[role].mismatchHits < 10) ++bus[role].mismatchHits;
-        if (bus[role].mismatchHits >= 3) bus[role].detectedRole = expRole;
+        if (bus[role].mismatchHits >= 5 && bus[role].detectedRole != expRole) {
+          bus[role].detectedRole = expRole;
+          logDiag(DIAG_BUS_EVENT, 1, static_cast<uint8_t>(role), expRole, nowMs);
+        }
       }
     }
 
@@ -369,12 +383,21 @@ public:
           clearAp();
           break;
         }
+        const uint8_t prevAp = apState;
+        const uint8_t prevAlc = alcState;
+        const bool wasValid = apValid;
         if (raw != 5 || !apValid || nowMs - _apMs > AP_MS) clearPlanner();
         apValid = true;
         _apMs = nowMs;
         apState = raw;
         handsOnState = CanCodec::getBitsLE(d, dlc, 42, 4);
         alcState = dlc >= 7 ? CanCodec::getBitsLE(d, dlc, 46, 5) : 0;
+        if (wasValid && raw != prevAp && (raw >= 3 || prevAp >= 3)) {
+          logDiag(DIAG_AP_CHANGE, prevAp, apValid ? 1 : 0, gear, nowMs);
+        }
+        if (wasValid && alcState != prevAlc && (isApActive() || alcState != 0 || prevAlc != 0)) {
+          logDiag(DIAG_ALC_CHANGE, prevAlc, plannerState, behaviorType, nowMs);
+        }
         break;
       }
 
@@ -394,9 +417,14 @@ public:
       case 0x3F5: { // Actual indicator state, independent of momentary stalk/button presses.
         if (role != BUS_CHASSIS || yl) return;
         const uint8_t left = d[0] & 3, right = (d[0] >> 2) & 3;
+        const uint8_t prevTurn = turnSignal;
+        const bool prevValid = turnValid;
         turnValid = dlc == 8 && left < 3 && right < 3;
         turnSignal = turnValid && ((left != 0) != (right != 0)) ? (left ? 1 : 2) : 0;
         _turnMs = nowMs;
+        if (prevValid && turnValid && turnSignal != prevTurn && (isApActive() || speedKph >= 15.0f)) {
+          logDiag(DIAG_TURN, prevTurn, manualStalkTurn ? 1 : 0, gConfig.cfg.apTierMode, nowMs);
+        }
         break;
       }
 

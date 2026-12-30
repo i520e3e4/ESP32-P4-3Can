@@ -134,6 +134,7 @@ private:
       _lastAutoBlinkerMs = nowMs;
       _lastBlinkerTxMs   = 0;
       autoBlinkerCount++;
+      gState.logDiag(DIAG_BLINKER, reqDir, gState.plannerState, gState.behaviorType, nowMs);
     }
   }
 
@@ -152,6 +153,11 @@ private:
     if (!gState.apValid || !gState.gearValid || gState.gear != 4 ||
         !gState.speedValid || gState.speedKph < 20.0f ||
         !gState.brakeValid || gState.brakeApplied || !gState.torqueValid) {
+      if (_waitingLaneFinish || _stalkStage > 0 || _swcResumeActive) {
+        uint8_t reason = (gState.brakeValid && gState.brakeApplied) ? 3 :
+                         (!gState.gearValid || gState.gear != 4) ? 6 : 4;
+        gState.logDiag(DIAG_RESUME, reason, gState.gear, 0, nowMs);
+      }
       _waitingLaneFinish = false;
       _stalkStage        = 0;
       _swcResumeActive   = false;
@@ -167,6 +173,7 @@ private:
         _waitingLaneFinish = true;
         _disengageMs       = nowMs;
         _centeredSinceMs   = 0;
+        gState.logDiag(DIAG_RESUME, 1, gState.turnSignal, gState.manualStalkTurn ? 1 : 0, nowMs);
       }
     }
     _prevApActive = apNow;
@@ -204,6 +211,7 @@ private:
     // Expire after 12 seconds if driver didn't complete lane change
     if ((nowMs - _disengageMs) > 12000) {
       _waitingLaneFinish = false;
+      gState.logDiag(DIAG_RESUME, 5, 0, 0, nowMs);
       return;
     }
 
@@ -217,6 +225,7 @@ private:
         _waitingLaneFinish  = false;
         gState.manualStalkTurn = false;
         autoResumeCount++;
+        gState.logDiag(DIAG_RESUME, 2, profileIsStalkless(gConfig.cfg.profile) ? 1 : 0, 0, nowMs);
 
         if (profileIsStalkless(gConfig.cfg.profile)) {
           _swcResumeActive = true;

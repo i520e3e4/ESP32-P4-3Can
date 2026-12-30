@@ -44,18 +44,20 @@ public:
       return;
     }
 
-    // 3. SCCM_leftStalk (0x249, 4B) - Hold PULL 1s to start crisp 80ms (~6.25 Hz) high-beam strobe,
-    // stop immediately on release (5s max safety cap). 80ms stays cleanly above VCFRONT debounce.
-    if (id == 0x249 && dlc == 4 && role == BUS_BODY) {
-      if (!(gConfig.cfg.apTierMode & 0x10U) || profileIsStalkless(gConfig.cfg.profile)) {
+    // 3. High-beam strobe: hold 1s to start crisp 80ms (~6.25 Hz) strobe, stop immediately on release (5s cap).
+    //    - Stalked models: 0x249 (SCCM_leftStalk, d[1] bits 4..5 == 1)
+    //    - Stalkless models (Highland): 0x3C2 mux 1 (VCLEFT_switchStatus, d[5] bit 7)
+    const bool stalkless = profileIsStalkless(gConfig.cfg.profile);
+    if ((!stalkless && id == 0x249 && dlc == 4) ||
+        (stalkless && id == 0x3C2 && dlc == 8 && (d[0] & 0x03U) == 1U)) {
+      if (!(gConfig.cfg.apTierMode & 0x10U)) {
         _hbStrobeActive      = false;
         _hbBlockUntilRelease = false;
         _hbPullStartMs       = 0;
         return;
       }
-      const uint8_t hb = (d[1] >> 4) & 0x03U; // 0=IDLE, 1=PULL (flash), 2=PUSH (high/low toggle)
-      if (hb != 1U) {
-        // Released (or switched to PUSH): stop strobe immediately and clear lockout
+      const bool pressed = stalkless ? ((d[5] & 0x80U) != 0U) : (((d[1] >> 4) & 0x03U) == 1U);
+      if (!pressed) {
         _hbStrobeActive      = false;
         _hbBlockUntilRelease = false;
         _hbPullStartMs       = 0;
@@ -72,7 +74,6 @@ public:
         }
       }
       if (_hbStrobeActive) {
-        // Auto-stop after 5s safety cap while held
         if (nowMs - _hbStrobeStartMs >= 5000U) {
           _hbStrobeActive      = false;
           _hbBlockUntilRelease = true;
@@ -82,9 +83,10 @@ public:
         if (nowMs - _hbLastTxMs >= 15U) {
           _hbLastTxMs = nowMs;
           const bool flashOn = (((nowMs - _hbStrobeStartMs) / 80U) & 1U) == 1U;
-          const uint8_t wantHb = flashOn ? 1U : 0U;
-          if (hb != wantHb) {
-            sendHb249(d, wantHb);
+          if (stalkless) {
+            if (pressed != flashOn) sendHb3C2(d, flashOn);
+          } else {
+            if (pressed != flashOn) sendHb249(d, flashOn ? 1U : 0U);
           }
         }
       }
@@ -117,12 +119,17 @@ public:
         _hbStrobeActive      = false;
         _hbBlockUntilRelease = true;
         _hbPullStartMs       = 0;
-      } else if (gState.f249_leftStalk.valid && gState.f249_leftStalk.dlc == 4 &&
-                 (nowMs - _hbLastTxMs >= 15U)) {
+      } else if (nowMs - _hbLastTxMs >= 15U) {
         // Active 15ms cadence keeps 80ms (~6.25 Hz) strobe edges sharp without 40ms RX jitter
-        _hbLastTxMs = nowMs;
+        const bool stalkless = profileIsStalkless(gConfig.cfg.profile);
         const bool flashOn = (((nowMs - _hbStrobeStartMs) / 80U) & 1U) == 1U;
-        sendHb249(gState.f249_leftStalk.data, flashOn ? 1U : 0U);
+        if (stalkless && gState.f3C2_swcMux1.valid && gState.f3C2_swcMux1.dlc == 8) {
+          _hbLastTxMs = nowMs;
+          sendHb3C2(gState.f3C2_swcMux1.data, flashOn);
+        } else if (!stalkless && gState.f249_leftStalk.valid && gState.f249_leftStalk.dlc == 4) {
+          _hbLastTxMs = nowMs;
+          sendHb249(gState.f249_leftStalk.data, flashOn ? 1U : 0U);
+        }
       }
     }
     if (!gConfig.cfg.modelConfirmed || !gConfig.cfg.brakeStrobeMode || maintenance ||
@@ -177,6 +184,14 @@ private:
     out[1] = static_cast<uint8_t>((out[1] & 0xC0U) | (wantHb << 4) | cnt);
     CanCodec::signLeftStalk249(out);
     if (gCan.sendFrame(BUS_BODY, 0x249, out, 4)) txHlStrobeCount++;
+  }
+
+  void sendHb3C2(const uint8_t base[8], bool flashOn) {
+    uint8_t out[8];
+    memcpy(out, base, 8);
+    if (flashOn) out[5] |= 0x80U;
+    else         out[5] &= static_cast<uint8_t>(~0x80U);
+    if (gCan.sendFrame(BUS_BODY, 0x3C2, out, 8)) txHlStrobeCount++;
   }
 
   bool     _strobeActive    = false;

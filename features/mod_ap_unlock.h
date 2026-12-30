@@ -14,6 +14,8 @@ public:
 
   void cancel() {
     _reinforce3FDPending = false;
+    _reinforce293Pending = false;
+    _logged293ThisAp     = false;
     _chassisWasFresh     = false;
     _bootSnapFired       = false;
     _bootBurstUntilMs    = 0;
@@ -54,7 +56,16 @@ public:
         uint8_t cnt = static_cast<uint8_t>((((out[6] >> 4) + 1U) & 0x0FU));
         out[6] = static_cast<uint8_t>((out[6] & 0x0FU) | (cnt << 4));
         CanCodec::signChecksumLastByte(0x293, out, 8);
-        if (gCan.sendFrame(role, 0x293, out, 8)) tx293Count++;
+        if (gCan.sendFrame(role, 0x293, out, 8)) {
+          tx293Count++;
+          if (!_logged293ThisAp) {
+            _logged293ThisAp = true;
+            gState.logDiag(DIAG_293_TX, 0, d[3], static_cast<uint8_t>(role), nowMs);
+          }
+        } else if (nowMs - _last293ErrLogMs >= 1000U) {
+          _last293ErrLogMs = nowMs;
+          gState.logDiag(DIAG_293_TX, gCan.roleReady(role) ? 1 : 3, d[3], static_cast<uint8_t>(role), nowMs);
+        }
       }
       if (role == BUS_BODY) return;
     }
@@ -119,8 +130,14 @@ public:
   void tick(uint32_t nowMs) {
     if (!gConfig.cfg.modelConfirmed) {
       _reinforce3FDPending = false;
+      _reinforce293Pending = false;
       _chassisWasFresh     = false;
       return;
+    }
+
+    if (!gState.isApActive()) {
+      _logged293ThisAp     = false;
+      _reinforce293Pending = false;
     }
 
     // Cold-boot 3s 100ms suppression window (non-D/N/R only), then auto-reverts to follow-on-RX
@@ -177,6 +194,12 @@ private:
   bool            _reinforce3FDPending = false;
   uint8_t         _reinforceMux        = 0;
   uint32_t        _reinforce3FDAtMs    = 0;
+  bool            _reinforce293Pending = false;
+  bool            _logged293ThisAp     = false;
+  BusRole         _reinf293Role        = BUS_CHASSIS;
+  uint32_t        _reinf293AtMs        = 0;
+  uint32_t        _last293ErrLogMs     = 0;
+  uint8_t         _reinf293Data[8]     = {};
   bool            _snapSavePending     = false;
   CanSnapshotBlob _pendingSnap         = {};
 

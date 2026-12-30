@@ -48,7 +48,7 @@ struct AppConfig {
   uint8_t fastBootRestore; // Restore pre-sleep CAN snapshot immediately on wake-up
   uint8_t fsdViz;
   uint8_t fsdVizPauseOnAp;
-  uint8_t summon85m;
+  uint8_t busAutoMap;      // 0: Fixed pinout by profile, 1: Auto blind-plug role detection (reuses retired summon85m slot)
 
   // Cabin, Thermal & Powertrain
   uint8_t heatOverride;    // Master enable for custom wheel/seat heating overrides
@@ -96,7 +96,7 @@ struct AppConfig {
     fastBootRestore   = 0;
     fsdViz          = false;
     fsdVizPauseOnAp = true;
-    summon85m       = false;
+    busAutoMap      = 0;
 
     heatOverride = false;
     wheelHeat = -1;
@@ -194,7 +194,7 @@ public:
         cfg.fastBootRestore   = p.getBool("fb_rst", cfg.fastBootRestore);
         cfg.fsdViz          = p.getBool("fsd_viz", cfg.fsdViz);
         cfg.fsdVizPauseOnAp = p.getBool("viz_pau", cfg.fsdVizPauseOnAp);
-        cfg.summon85m       = p.getBool("sum85", cfg.summon85m);
+        cfg.busAutoMap      = 0;
 
         cfg.heatOverride = p.getBool("ht_on", cfg.heatOverride);
         cfg.wheelHeat = p.getChar("wh_heat", cfg.wheelHeat);
@@ -223,7 +223,7 @@ public:
     if (cfg.battTargetC<25 || cfg.battTargetC>45) cfg.battTargetC=35;
     if (cfg.pedalMode < -1 || cfg.pedalMode>2) cfg.pedalMode=-1;
     if (cfg.brakeStrobeMode>2) cfg.brakeStrobeMode=0;
-    if (cfg.wifiAutoOffDrive>1) cfg.wifiAutoOffDrive=0;
+    if (cfg.wifiAutoOffDrive>3) cfg.wifiAutoOffDrive=0;
     if (cfg.fastBootRestore>3) cfg.fastBootRestore=0;
     if (cfg.wheelHeat < -1 || cfg.wheelHeat>3) cfg.wheelHeat=-1;
     for (auto& seat:cfg.seatHeat) if (seat < -1 || seat>3) seat=-1;
@@ -233,7 +233,7 @@ public:
       if (cfg.apTierMode & 0x20U) cfg.apTierMode = (cfg.apTierMode & ~0x20U) | 0x10U;
       cfg.apTierMode &= 0x1DU;
     }
-    cfg.summon85m=false;
+    if (cfg.busAutoMap>1) cfg.busAutoMap=0;
     cfg.battPreheat=false;
     cfg.heatOverride=false;
 
@@ -287,7 +287,7 @@ public:
            c.wifiSsid[0] && c.wifiSsid[32]==0 && c.wifiPass[32]==0 &&
            strlen(c.wifiPass)>=8 && validCanPins(c.canTx,c.canRx) &&
            c.battTargetC>=25 && c.battTargetC<=45 &&
-           c.apAutoChill<=1 && c.brakeStrobeMode<=2 &&
+           c.apAutoChill<=1 && c.brakeStrobeMode<=2 && c.busAutoMap<=1 &&
            c.pedalMode>=-1 && c.pedalMode<=2 &&
            (!c.assist || c.modelConfirmed);
   }

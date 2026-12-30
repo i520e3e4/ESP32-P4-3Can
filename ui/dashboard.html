@@ -118,6 +118,8 @@ body.light #view-thermal svg tspan[fill="#c084fc"] { fill: #7c3aed; }
 body.light #view-thermal svg text[fill="#38bdf8"] { fill: #0284c7; }
 body.light #view-thermal svg text[fill="#818cf8"] { fill: #4f46e5; }
 .hdr-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.diag-pre { margin: 10px 0 0; padding: 10px; border-radius: 10px; background: #0f1116; border: 1px solid var(--border); color: #cbd5e1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.48; max-height: 220px; overflow: auto; white-space: pre; -webkit-overflow-scrolling: touch; }
+body.light .diag-pre { background: #f8fafc; color: #1e293b; border-color: rgba(15, 23, 42, 0.12); }
 .hdr-mini-row { display: inline-flex; align-items: center; gap: 5px; }
 .hdr-chip {
   display: inline-flex; align-items: center; justify-content: center;
@@ -1034,6 +1036,17 @@ button:disabled { cursor: default; }
         </div>
         <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
       </div>
+
+      <div class="menu-row" onclick="openView('diag')">
+        <div class="m-ico">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+        </div>
+        <div class="m-body">
+          <div class="m-title">诊断日志</div>
+          <div class="m-sub" id="subDiag">行车辅助与总线事件记录（500 条断电保留）</div>
+        </div>
+        <div class="m-chev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+      </div>
     </div>
 
   </div>
@@ -1351,10 +1364,10 @@ button:disabled { cursor: default; }
         </div>
         <div id="rowHlStrobe" class="ctrl-row" style="padding:14px 0 0;margin-top:12px;border-top:1px solid var(--border);border-bottom:none">
           <div>
-            <div class="c-title">灯光拨杆长按 1 秒远光爆闪</div>
-            <div class="c-desc">向怀里拉住左侧灯光拨杆满 1 秒立即开始高频远光爆闪（约 6 次/秒），松手即停（单次最长 5 秒自动停）；日常轻拉闪灯与远/近光切换不受干扰。</div>
+            <div class="c-title">长按 1 秒远光爆闪（拨杆 / 方向盘按键）</div>
+            <div class="c-desc">向怀里拉住左侧灯光拨杆（或无拨杆车型长按方向盘远光键）满 1 秒立即开始高频远光爆闪（约 6 次/秒），松手即停（单次最长 5 秒自动停）；日常轻按闪灯与远/近光切换不受干扰。</div>
           </div>
-          <button id="swHlStrobe" role="switch" aria-label="灯光拨杆长按 1 秒远光爆闪" class="tswitch" onclick="toggleBool('hlStrobe', '远光爆闪')"></button>
+          <button id="swHlStrobe" role="switch" aria-label="长按 1 秒远光爆闪" class="tswitch" onclick="toggleBool('hlStrobe', '远光爆闪')"></button>
         </div>
       </div>
 
@@ -1485,13 +1498,22 @@ button:disabled { cursor: default; }
 
       <div class="sec-label">低功耗与散热管理（即时生效）</div>
       <div class="card-block">
-        <div class="ctrl-row" style="padding:0;border-bottom:none">
+        <div class="ctrl-row" style="padding:0 0 14px">
           <div>
             <div class="c-title">行车自动关闭 Wi-Fi（挂 D/R 挡降温）</div>
             <div class="c-desc">已默认开启 11 dBm 车内低功耗发射。开启此项后，挂入 D/R 挡 3 秒自动关闭热点大幅降低发热，挂回 P 挡自动恢复热点（不影响 CAN 辅助功能）。</div>
           </div>
           <button id="swWfDriveOff" class="tswitch" role="switch" aria-label="行车自动关闭 Wi-Fi" onclick="toggleBool('wfDriveOff', '行车自动关 Wi-Fi')"></button>
         </div>
+
+        <div class="ctrl-row" style="padding:14px 0 0;border-bottom:none">
+          <div>
+            <div class="c-title">无设备连接自动关闭</div>
+            <div class="c-desc">超过 10 分钟无设备连接将自动关闭热点以降低发热。如需重新连接，在 P 挡轻踩一下刹车即可再次开启（行车后挂回 P 挡或重新上车也会自动开启）。</div>
+          </div>
+          <button id="swWfIdleOff" class="tswitch" role="switch" aria-label="无设备连接自动关闭" onclick="toggleBool('wfIdleOff', '无设备连接自动关闭')"></button>
+        </div>
+        <div class="c-desc" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">默认安全保护：车辆休眠（总线静默 30 秒）或板载芯片 ≥ 78°C 且无设备连接时，热点将自动关闭降温。</div>
       </div>
     </div>
   </div>
@@ -1557,6 +1579,15 @@ button:disabled { cursor: default; }
         <div class="c-desc" id="busAlertDesc" style="color:#fde68a;margin-top:4px"></div>
       </div>
 
+      <div class="sec-label" style="display:none">总线认路模式（即时生效 · 仅 P 挡可切换）</div>
+      <div class="card-block" style="display:none">
+        <div class="seg-bar" id="segBusMode">
+          <button class="seg-opt" onclick="setBusAutoMap(0)">固定引脚</button>
+          <button class="seg-opt" onclick="setBusAutoMap(1)">自动盲插</button>
+        </div>
+        <div id="busModeDesc" class="c-desc" style="margin-top:8px">固定引脚模式：按所选车型固定映射 CAN1/2/3，检测到插反自动报警并锁止发包。</div>
+      </div>
+
       <div class="sec-label">三路 CAN 总线实时通信（超 3 秒无原车帧自动静默锁止零发包）</div>
       <div class="list-card">
         <div class="bus-card">
@@ -1605,6 +1636,31 @@ button:disabled { cursor: default; }
           </div>
         </div>
         <button class="t-btn primary" style="width:100%" onclick="savePinConfig()">保存 GPIO 引脚并重启</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ==================== SECONDARY VIEW: 诊断日志 ==================== -->
+<section id="view-diag" class="subview">
+  <div class="sub-inner">
+    <div class="sub-nav">
+      <button class="back-btn" onclick="closeView()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
+      <span class="sub-title">诊断日志</span>
+      <span></span>
+    </div>
+
+    <div class="sub-content">
+      <div class="sec-label">行车辅助诊断日志（500 条循环 · 挂 P 挡自动存盘 · 断电保留）</div>
+      <div class="card-block">
+        <div class="c-desc" style="margin-bottom:10px">仅记录 AP / 变道 / 转向灯 / 0x293 异常与总线状态跳变；页面展示最近 100 条，点「复制全部」可导出完整 500 条。</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px">
+          <button class="t-btn primary" onclick="loadDiagLog(100)">刷新日志</button>
+          <button class="t-btn" onclick="copyDiagLog()">复制全部</button>
+          <button class="t-btn danger" onclick="clearDiagLog()">清空</button>
+        </div>
+        <pre id="diagBox" class="diag-pre" style="max-height:60vh;min-height:220px">点击「刷新日志」读取记录...</pre>
       </div>
     </div>
   </div>
@@ -1877,7 +1933,7 @@ let generation = 0;
 let rebootPending = false;
 let editingTarget = false;
 const MOCK_STATE = {
-  ver: "1.2.4", target: "C6-WIFI6-ETH-REV3", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
+  ver: "1.2.5", target: "C6-WIFI6-ETH-REV3", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
   serviceReady: 1, basicAp: 0, apRaw: 2, strobe: 0, effPedal: -1,
   bValid: 1, bMeasured: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   bRequestValid: 1, bRequested: 0, bHeatValid: 1, bReason: "仅演示，不向车辆发送请求",
@@ -1892,17 +1948,18 @@ const MOCK_STATE = {
     invFOk: 1, invFT: 41, invROk: 1, invRT: 42,
     vitOk: 1, pBat: 1800, pPt: 2100, fan: 0, mdOk: 1, vMd: 0, hpReq: 2
   },
+  autoConflict: 0,
   bus: [
-    {name:"BODY", port:1, txPin:20, rxPin:21, rx:18420, tx:64, blk:0, fresh:1, age:12, off:0, ok:1, rxErr:0, txErr:0, busErr:0, mis:-1, st:0},
-    {name:"CHASSIS", port:2, txPin:22, rxPin:23, rx:14210, tx:0, blk:0, fresh:1, age:18, off:0, ok:1, rxErr:0, txErr:0, busErr:0, mis:-1, st:0},
-    {name:"PARTY", port:3, txPin:26, rxPin:27, rx:9650, tx:0, blk:0, fresh:1, age:25, off:0, ok:1, rxErr:0, txErr:0, busErr:0, mis:-1, st:0}
+    {name:"BODY", bound:1, port:1, txPin:20, rxPin:21, rx:18420, tx:64, blk:0, fresh:1, age:12, off:0, ok:1, rxErr:0, txErr:0, busErr:0, mis:-1, st:0},
+    {name:"CHASSIS", bound:1, port:2, txPin:22, rxPin:23, rx:14210, tx:0, blk:0, fresh:1, age:18, off:0, ok:1, rxErr:0, txErr:0, busErr:0, mis:-1, st:0},
+    {name:"PARTY", bound:1, port:3, txPin:26, rxPin:27, rx:9650, tx:0, blk:0, fresh:1, age:25, off:0, ok:1, rxErr:0, txErr:0, busErr:0, mis:-1, st:0}
   ],
   cfg: {
     profile: 0, mdlOk: 1, skin: 1, assist: 0, burst331: 0, hlStrobe: 0, eap22: 0, nag: 0, autoLc: 0, blinker: 0, contAp: 0, tlssc: 0, tlHwy: 1, tlNoa: 1,
-    dmsOff: 0, fsdViz: 0, vizPause: 1, fbRst: 1, apChill: 0, pedal: -1, brkMode: 0, sum85: 0, noa: 0,
+    dmsOff: 0, fsdViz: 0, vizPause: 1, fbRst: 1, apChill: 0, pedal: -1, brkMode: 0, busAutoMap: 0, noa: 0,
     wHeat: -1, sHeat: [-1,-1,-1,-1,-1], htOn: 0, bPre: 0, bTgt: 35,
     txPins: [20,22,26], rxPins: [21,23,27],
-    wfHide: 0, wfDriveOff: 0, ssid: "ESP32-P4-3CAN"
+    wfHide: 0, wfDriveOff: 0, wfIdleOff: 0, ssid: "ESP32-P4-3CAN"
   },
   net: {mode: "WIFI", ip: "192.168.4.1", clients: 1}
 };
@@ -1923,6 +1980,7 @@ function openView(name) {
     target.classList.add('open');
     target.scrollTop = 0;
     if (location.hash !== '#' + name) history.pushState({view: name}, '', '#' + name);
+    if (name === 'diag') loadDiagLog(100);
   }
 }
 function closeView() {
@@ -2150,6 +2208,10 @@ function setPedal(mode) {
 function setBrakeMode(mode) {
   return apiSet({brkMode:mode},'已保存急刹双闪设置');
 }
+function setBusAutoMap(mode) {
+  if (!S || Number(S.cfg.busAutoMap) === mode) return;
+  return apiSet({busAutoMap:mode}, mode ? '已切换为自动盲插认路' : '已切换为固定引脚模式');
+}
 function askServiceMode() {
   if (!S?.serviceReady) { showToast('需要有效 P 挡、零车速和车身总线'); return; }
   openModal('进入维护模式','确认车辆已停稳，向车机提交维护模式请求？','确认',false,() => {
@@ -2257,6 +2319,61 @@ function runSelfTest() {
     return;
   }
   return postConfig('/api/selftest', {}, '自检完成', () => true);
+}
+
+async function fetchDiagText(limit) {
+  if (IS_LOCAL_PREVIEW) {
+    return '# ESP32-P4-3Can 诊断日志 (2 / 2 条，最多保留 500 条)\n[00:03:12.420] 293 OK d3=00 R=1     | AP=3 ALC=1 T=- SPD=96.5 TRQ=+0.18 HO=1\n[00:03:14.105] ALC 1->4 P=0 B=0     | AP=3 ALC=4 T=L SPD=96.2 TRQ=+0.22 HO=1\n';
+  }
+  const r = await fetch('/api/diag?limit=' + limit, {cache:'no-store'});
+  if (!r.ok) throw new Error('读取日志失败');
+  return await r.text();
+}
+
+async function loadDiagLog(limit=100) {
+  const box = $('diagBox');
+  if (!box) return;
+  box.textContent = trText('正在读取诊断日志...');
+  try {
+    box.textContent = await fetchDiagText(limit);
+    box.scrollTop = box.scrollHeight;
+  } catch (e) {
+    box.textContent = trText(e.message || '读取日志失败');
+  }
+}
+
+async function copyDiagLog() {
+  try {
+    const txt = await fetchDiagText(500);
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(txt);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    showToast('已复制全部诊断日志');
+  } catch (e) {
+    showToast(e.message || '复制失败，请手动选中复制');
+  }
+}
+
+function clearDiagLog() {
+  openModal('清空诊断日志', '将清空内存与闪存中保存的全部诊断记录，是否继续？', '确认清空', true, async () => {
+    if (IS_LOCAL_PREVIEW) {
+      if ($('diagBox')) $('diagBox').textContent = '# 暂无行车辅助诊断日志（共 0 / 500 条）\n';
+      showToast('诊断日志已清空');
+      return;
+    }
+    if (await postConfig('/api/diag_clear', {}, '诊断日志已清空')) {
+      if ($('diagBox')) $('diagBox').textContent = '# 暂无行车辅助诊断日志（共 0 / 500 条）\n';
+    }
+  });
 }
 
 function savePinConfig() {
@@ -2396,7 +2513,7 @@ function render(d) {
     const b = d.bus[i];
     const dot = document.getElementById('hDot' + i);
     const hasErr  = !b.ok || b.off || b.st >= 2;
-    const hasWarn = b.mis >= 0 || (b.rxErr >= 32) || (b.txErr >= 96);
+    const hasWarn = d.autoConflict || b.mis >= 0 || (b.rxErr >= 32) || (b.txErr >= 96);
     dot.className = 'bus-dot' + (hasErr ? ' err' : (hasWarn ? ' warn' : (b.fresh ? ' ok' : '')));
   }
 
@@ -2523,14 +2640,18 @@ function render(d) {
   document.getElementById('subOta').textContent = '当前固件 v' + d.ver + ' · 选择 .OTA.bin 无线升级或重置';
 
   const liveBuses = d.bus.filter(b => b.ok && !b.off && b.fresh).length;
-  const anyMis = d.bus.some(b => b.mis >= 0);
+  const anyMis = !!d.autoConflict || d.bus.some(b => b.mis >= 0);
   const anyBusErr = d.bus.some(b => !b.ok || b.off || b.st >= 2 || b.rxErr >= 32 || b.txErr >= 96);
-  document.getElementById('subBus').textContent = anyMis
+  document.getElementById('subBus').textContent = d.autoConflict
+    ? '⚠️ 检测到重复接入同一总线，已锁止发包！点入查看'
+    : anyMis
     ? '⚠️ 检测到总线疑似接反，已自动锁止发包！点入查看'
     : (anyBusErr
       ? '⚠️ 检测到总线报错或短路异常，点入排查'
-      : ((liveBuses > 0 ? (liveBuses + '/3 路总线实时在线') : '三路总线暂无有效数据') +
-        ' · 引脚 ' + c.txPins[0] + '/' + c.rxPins[0] + ', ' + c.txPins[1] + '/' + c.rxPins[1] + ', ' + c.txPins[2] + '/' + c.rxPins[2]));
+      : (c.busAutoMap
+        ? ('自动盲插 · ' + (liveBuses > 0 ? (liveBuses + '/3 路已自动识别在线') : '等待原车报文自动认路'))
+        : ((liveBuses > 0 ? (liveBuses + '/3 路总线实时在线') : '三路总线暂无有效数据') +
+          ' · 引脚 ' + c.txPins[0] + '/' + c.rxPins[0] + ', ' + c.txPins[1] + '/' + c.rxPins[1] + ', ' + c.txPins[2] + '/' + c.rxPins[2])));
 
   document.getElementById('homeFooter').textContent = 'π3.14';
 
@@ -2615,6 +2736,8 @@ function render(d) {
     (c.wfHide ? ' · 已隐藏 SSID' : '');
   setSw('swWfDriveOff', c.wfDriveOff);
   if ($('swWfDriveOff')) $('swWfDriveOff').disabled = !c.mdlOk;
+  setSw('swWfIdleOff', c.wfIdleOff);
+  if ($('swWfIdleOff')) $('swWfIdleOff').disabled = !c.mdlOk;
 
   if (!wifiFormDirty) {
     document.getElementById('ssidInp').value = c.ssid || '';
@@ -2628,13 +2751,30 @@ function render(d) {
     '本次已稳定运行 ' + d.up + ' 秒 · 请选择 .OTA.bin 固件文件无线升级';
 
   // Secondary View: Bus & Pins
+  const busAuto = !!c.busAutoMap;
+  document.querySelectorAll('#segBusMode .seg-opt').forEach((el, idx) => {
+    el.disabled = !c.mdlOk;
+    el.classList.toggle('active', idx === (busAuto ? 1 : 0));
+    el.setAttribute('aria-pressed', idx === (busAuto ? 1 : 0));
+  });
+  const busModeDesc = $('busModeDesc');
+  if (busModeDesc) {
+    busModeDesc.textContent = busAuto
+      ? '自动盲插模式：上电先静默监听，按专属报文指纹自动将任意插法的 CAN1/2/3 绑定到 BODY / CHASSIS / PARTY（兼容 1/2/3 路任意接入，未接端口保持静默）。'
+      : '固定引脚模式：按所选车型固定映射 CAN1/2/3，检测到插反自动报警并锁止发包。';
+  }
   const busTitles = ['BODY · 车身总线', 'CHASSIS · 底盘智驾', 'PARTY · 动力转向'];
   const roleShort = ['BODY', 'CHASSIS', 'PARTY'];
   const alerts = [];
+  if (d.autoConflict) {
+    alerts.push('检测到两个物理口同时收到同一总线的专属报文（疑似线束并接错），已自动锁止全部发包');
+  }
   for (let i = 0; i < 3; i++) {
     const b = d.bus[i];
-    document.getElementById('bName' + i).textContent =
-      busTitles[i] + ' (CAN' + b.port + ' · GPIO ' + b.txPin + '/' + b.rxPin + ')';
+    const isBound = (b.bound !== 0) && b.port > 0;
+    document.getElementById('bName' + i).textContent = isBound
+      ? (busTitles[i] + ' (' + (busAuto ? '自动→CAN' : 'CAN') + b.port + ' · GPIO ' + b.txPin + '/' + b.rxPin + ')')
+      : (busTitles[i] + ' (自动监听中)');
     const errTxt = (b.rxErr || b.txErr || b.busErr)
       ? (' · 错误 REC ' + b.rxErr + ' / TEC ' + b.txErr + (b.busErr ? (' / BUS ' + b.busErr) : ''))
       : '';
@@ -2649,6 +2789,8 @@ function render(d) {
     } else if (!b.ok) {
       tag.textContent = b.st === 1 ? '自检通过·待选车型' : '总线未启用';
       tag.className = b.st === 1 ? 'bus-tag live' : 'bus-tag err';
+    } else if (busAuto && !isBound) {
+      tag.textContent = '等待识别 / 未接入'; tag.className = 'bus-tag';
     } else if (b.off) {
       tag.textContent = 'Bus-Off 故障'; tag.className = 'bus-tag err';
       alerts.push(roleShort[i] + ' (CAN' + b.port + ') 发生 Bus-Off，请检查 CANH/CANL 是否接反、短路或虚接');
@@ -2673,7 +2815,9 @@ function render(d) {
   if (alertBox) {
     alertBox.style.display = alerts.length ? 'block' : 'none';
     if (alerts.length) {
-      $('busAlertTitle').textContent = anyMis ? '⚠️ 检测到总线接反，已自动锁止零发包' : '⚠️ 检测到硬件或总线异常，请先排查接线';
+      $('busAlertTitle').textContent = d.autoConflict
+        ? '⚠️ 检测到总线角色冲突，已自动锁止零发包'
+        : (anyMis ? '⚠️ 检测到总线接反，已自动锁止零发包' : '⚠️ 检测到硬件或总线异常，请先排查接线');
       $('busAlertDesc').textContent = alerts.join('；');
     }
   }
@@ -2790,8 +2934,8 @@ async function fetchState() {
       }
       if ($('heroApLanes')) $('heroApLanes').setAttribute('opacity', '0');
       if ($('subSvcMode')) $('subSvcMode').textContent = '状态已过期';
-      document.querySelectorAll('#segPedal .seg-opt,#segBrake .seg-opt').forEach(el => { el.disabled = true; });
-      for (const id of ['qNag','qLane','qBatt','qAssist','swAssist','selFbRst','swApChill','swAssistChill','btnDrive','btnBattPre','swHtOn','drvTgtRange','swWfDriveOff']) {
+      document.querySelectorAll('#segPedal .seg-opt,#segBrake .seg-opt,#segBusMode .seg-opt').forEach(el => { el.disabled = true; });
+      for (const id of ['qNag','qLane','qBatt','qAssist','swAssist','selFbRst','swApChill','swAssistChill','btnDrive','btnBattPre','swHtOn','drvTgtRange','swWfDriveOff','swWfIdleOff']) {
         const el = $(id);
         if (el) el.disabled = true;
       }
@@ -2820,6 +2964,7 @@ const I18N_EXACT = {
   '热管理与芯片温度':'Thermal Loop & Chip Temps','动力、制动与电池预热':'Powertrain, Brake & Preheat',
   '进入维护模式':'Enter Service Mode','车型选择':'Vehicle Profile','无线设置':'Wi-Fi Settings',
   '固件升级 (OTA)':'Firmware Update (OTA)','三路总线与硬件引脚':'3-CAN Bus & Pinout',
+  '诊断日志':'Diagnostic Log','行车辅助与总线事件记录（500 条断电保留）':'AP, lane-change & bus events (500 ring, persistent)',
   '日常行车辅助（无需开启 2+2 · 零重启）':'Daily Driving Assists (No 2+2 · Zero Reboot)',
   '免接管 (柔和扭矩脉冲)':'Hands-On Nag Relief (Gentle Torque)',
   '打灯自动变道 (基础 AP)':'Blinker Auto Lane Change (Basic AP)',
@@ -2836,9 +2981,9 @@ const I18N_EXACT = {
   '开启自定义加热':'Enable Custom Cabin Heating','加速踏板响应模式':'Acceleration Pedal Mode',
   '原厂':'Stock','舒适':'Chill','标准':'Standard','运动':'Sport',
   '急刹双闪':'Emergency Brake Light Strobe','关闭':'Off','重刹触发':'Hard Brake','灵敏预警':'Sensitive',
-  '灯光拨杆长按 1 秒远光爆闪':'1s Stalk Pull High-Beam Strobe',
+  '长按 1 秒远光爆闪（拨杆 / 方向盘按键）':'1s Hold High-Beam Strobe (Stalk / Wheel Button)',
   '柔和':'Gentle','强力':'Intense',
-  '向怀里拉住左侧灯光拨杆满 1 秒立即开始高频远光爆闪（约 6 次/秒），松手即停（单次最长 5 秒自动停）；日常轻拉闪灯与远/近光切换不受干扰。':'Hold left stalk pulled for 1s for rapid high-beam strobe (~6 Hz); stops on release (5s max cap). Normal flash/toggle unaffected.',
+  '向怀里拉住左侧灯光拨杆（或无拨杆车型长按方向盘远光键）满 1 秒立即开始高频远光爆闪（约 6 次/秒），松手即停（单次最长 5 秒自动停）；日常轻按闪灯与远/近光切换不受干扰。':'Hold left stalk pulled (or steering-wheel high-beam button on stalkless models) for 1s for rapid strobe (~6 Hz); stops on release (5s max cap). Normal flash/toggle unaffected.',
   '已保存远光爆闪设置':'High-beam strobe mode saved',
   '电池温度与预热请求':'Battery Temperature & Preheating','预热停止目标温度':'Preheat Target Temp',
   '请求电池预热':'Start Battery Preheat','停止预热请求':'Stop Battery Preheat',
@@ -2858,6 +3003,9 @@ const I18N_EXACT = {
   '保存无线设置（自动重启热点生效）':'Save Wi-Fi Settings (Reboots AP)',
   '低功耗与散热管理（即时生效）':'Low-Power & Thermal Control (Instant)',
   '行车自动关闭 Wi-Fi（挂 D/R 挡降温）':'Auto-Disable Wi-Fi in D/R Gear',
+  '无设备连接自动关闭':'Auto-Disable Wi-Fi When Idle',
+  '超过 10 分钟无设备连接将自动关闭热点以降低发热。如需重新连接，在 P 挡轻踩一下刹车即可再次开启（行车后挂回 P 挡或重新上车也会自动开启）。':'Automatically turns off Wi-Fi after 10 min with no connected devices to reduce heat. Tap the brake pedal in Park to re-enable (also wakes when returning to Park or re-entering the car).',
+  '默认安全保护：车辆休眠（总线静默 30 秒）或板载芯片 ≥ 78°C 且无设备连接时，热点将自动关闭降温。':'Built-in safety: automatically turns off Wi-Fi when vehicle sleeps (30s silence) or SoC reaches ≥ 78°C with no connected devices.',
   '无线固件刷写':'Wireless Firmware Update (OTA)',
   '在线检查更新':'Online Update Check',
   '自动匹配本机板型':'Auto-matches your board variant',
@@ -2871,8 +3019,25 @@ const I18N_EXACT = {
   '选择 .OTA.bin 升级包':'Select .OTA.bin Firmware','设备电源与重置':'Power & Reset',
   '重启网关':'Reboot Gateway','恢复出厂设置':'Factory Reset',
   '三路 CAN 总线实时通信（超 3 秒无原车帧自动静默锁止零发包）':'3-Channel CAN Status (3s Silence Auto-Lock)',
+  '总线认路模式（即时生效 · 仅 P 挡可切换）':'Bus Role Routing Mode (Instant · Park Only)',
+  '固定引脚':'Fixed Pinout','自动盲插':'Auto Blind-Plug',
+  '固定引脚模式：按所选车型固定映射 CAN1/2/3，检测到插反自动报警并锁止发包。':'Fixed Pinout: Maps CAN1/2/3 strictly by vehicle profile; alerts and locks TX on swap.',
+  '自动盲插模式：上电先静默监听，按专属报文指纹自动将任意插法的 CAN1/2/3 绑定到 BODY / CHASSIS / PARTY（兼容 1/2/3 路任意接入，未接端口保持静默）。':'Auto Blind-Plug: Listens silently at boot and auto-binds any port order to BODY / CHASSIS / PARTY (supports 1/2/3-CAN; unplugged ports stay silent).',
+  '已切换为自动盲插认路':'Switched to Auto Blind-Plug mode','已切换为固定引脚模式':'Switched to Fixed Pinout mode',
+  '等待识别 / 未接入':'Listening / Unplugged',
+  '⚠️ 检测到总线角色冲突，已自动锁止零发包':'⚠️ Bus Role Conflict — TX Auto-Locked',
+  '检测到两个物理口同时收到同一总线的专属报文（疑似线束并接错），已自动锁止全部发包':'Two physical ports received frames from the same bus (possible duplicate wiring) — all TX auto-locked.',
+  '⚠️ 检测到重复接入同一总线，已锁止发包！点入查看':'⚠️ Duplicate bus wiring detected — TX locked! Tap to inspect',
   '上车前硬件自检（仅接 USB、未插车时使用）':'Pre-Install Bench Self-Test (USB Only, Unplugged)',
   '开始硬件自检（查短路 / 收发器）':'Run Bench Self-Test (Short / Transceiver)',
+  '行车辅助诊断日志（500 条循环 · 挂 P 挡自动存盘 · 断电保留）':'Driving Assist Diagnostic Log (500 Ring · Auto-Saved in Park)',
+  '仅记录 AP / 变道 / 转向灯 / 0x293 异常与总线状态跳变；页面展示最近 100 条，点「复制全部」可导出完整 500 条。':'Logs AP, ALC, blinker, 0x293, and bus state transitions only. Shows latest 100 on screen; Copy All exports all 500.',
+  '刷新日志':'Refresh','复制全部':'Copy All','清空':'Clear',
+  '点击「刷新日志」读取记录...':'Tap Refresh to load diagnostic log...',
+  '正在读取诊断日志...':'Loading diagnostic log...','读取日志失败':'Failed to load log',
+  '已复制全部诊断日志':'Full diagnostic log copied','复制失败，请手动选中复制':'Copy failed — please select manually',
+  '清空诊断日志':'Clear Diagnostic Log','将清空内存与闪存中保存的全部诊断记录，是否继续？':'Erase all diagnostic logs in RAM and flash?',
+  '确认清空':'Clear All','诊断日志已清空':'Diagnostic log cleared',
   'ESP32-P4 硬件 TWAI 引脚映射':'ESP32-P4 TWAI GPIO Pin Mapping','保存 GPIO 引脚并重启':'Save GPIO Pins & Reboot',
   '欢迎使用 · 请先选择车型':'Welcome · Select Vehicle Profile','保存车型并重启网关':'Save Profile & Reboot',
   '在线通信中':'Online','休眠静默锁止':'Asleep · Locked','休眠锁止':'Asleep','Bus-Off 故障':'Bus-Off Fault',
@@ -3031,6 +3196,8 @@ const I18N_REPLACE = [
   ['有线以太网 ETH 已激活', 'Wired ETH Active'],
   ['本次已稳定运行 ', 'Uptime: '],[' 秒 · 请选择 .OTA.bin 固件文件无线升级', 's · Select .OTA.bin to update'],
   ['路总线实时在线', 'Buses Online'],['三路总线暂无有效数据', 'No Live CAN Traffic'],
+  ['自动盲插 · ', 'Auto Blind-Plug · '],['路已自动识别在线', 'Buses Auto-Bound'],['等待原车报文自动认路', 'Waiting to Auto-Detect'],
+  ['(自动监听中)', '(Auto-Listening)'],['自动→CAN', 'Auto→CAN'],
   ['引脚 ', 'Pins '],['疑似接反→', 'Swapped→'],
   ['P 挡静止 · 点击确认请求', 'Parked · Tap to Request'],['未就绪 · 需要有效驻车状态', 'Not Ready · Requires Park'],
   ['仅显示原车挡位 · 点入开启自定义控制', 'Read-only stock levels · Tap to customize'],
@@ -3090,6 +3257,7 @@ const I18N_REPLACE = [
   ['自动切舒适跟车', 'Auto-Chill'],['远光爆闪', 'High-Beam Strobe'],['行车自动关 Wi-Fi', 'Auto-Off Wi-Fi'],
   ['自定义加热', 'Custom Heating'],['自动超车转向灯', 'Auto-Overtake Blinker'],['扩展道路渲染', 'Ext Visualization'],
   ['激活期间自动避让', 'Pause Viz on AP'],
+  ['无设备连接自动关闭', 'Idle Wi-Fi Auto-Off'],
   ['已开启', ' ON'],['已关闭', ' OFF'],
   ['六座交叉拓扑架构', 'Model YL (Swapped CAN)']
 ];

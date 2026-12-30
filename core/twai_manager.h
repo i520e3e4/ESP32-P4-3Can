@@ -15,6 +15,8 @@ public:
     const auto& c = gConfig.cfg;
     if (!gConfig.ready || !c.modelConfirmed || !ConfigStore::valid(c)) return false;
     _profile = c.profile;
+    _autoMap = (c.busAutoMap != 0);
+    resetAutoMap();
     _rxHook = hook;
     _reset = reset;
     _ready = true;
@@ -39,13 +41,40 @@ public:
     return _ready;
   }
 
+  void setAutoMap(bool enable) {
+    if (_autoMap == enable) return;
+    _autoMap = enable;
+    invalidate();
+    for (uint8_t r = 0; r < BUS_COUNT; ++r) {
+      gState.bus[r].driverInstalled = _autoMap ? _ready : _installed[roleToPhysPort(_profile, static_cast<BusRole>(r))];
+    }
+  }
+
+  bool isAutoMap() const { return _autoMap; }
+  bool hasAutoConflict() const { return _autoMap && _autoConflict; }
+
+  uint8_t effectivePortForRole(BusRole role) const {
+    if (role >= BUS_COUNT) return 0xFF;
+    return _autoMap ? _rolePort[role] : roleToPhysPort(_profile, role);
+  }
+
+  uint8_t effectiveRoleForPort(uint8_t port) const {
+    if (port >= BUS_COUNT) return 0xFF;
+    return _autoMap ? _portRole[port] : static_cast<uint8_t>(physPortToRole(_profile, port));
+  }
+
   bool canRequestHeat() const { return bodyReady(); }
 
   bool roleReady(BusRole role) const {
     if (role >= BUS_COUNT || !_ready || maintenance || !gConfig.ready ||
-        !gConfig.cfg.modelConfirmed || gConfig.cfg.profile != _profile ||
-        gState.anyRoleMismatch()) return false;
-    for (const auto& status : gState.bus) if (status.busOff) return false;
+        !gConfig.cfg.modelConfirmed || gConfig.cfg.profile != _profile) return false;
+    if (_autoMap) {
+      if (_autoConflict || _rolePort[role] >= BUS_COUNT || !_installed[_rolePort[role]]) return false;
+      if (gState.bus[role].busOff) return false;
+    } else {
+      if (gState.anyRoleMismatch()) return false;
+      for (const auto& status : gState.bus) if (status.busOff) return false;
+    }
     return gState.isRoleFresh(role, millis());
   }
 
@@ -58,10 +87,11 @@ public:
   }
 
   void pauseDrivers(bool keepChassis = false) {
+    const uint8_t chassisPort = effectivePortForRole(BUS_CHASSIS);
     for (uint8_t port = 0; port < BUS_COUNT; ++port) {
       if (!_installed[port]) continue;
       twai_clear_transmit_queue_v2(_handles[port]);
-      if (keepChassis && physPortToRole(_profile, port) == BUS_CHASSIS) continue;
+      if (keepChassis && port == chassisPort) continue;
       twai_stop_v2(_handles[port]);
     }
   }
@@ -80,8 +110,8 @@ public:
   // Lightweight Park-only 0x331 responder during OTA so MCU never reboots mid-upload
   void serviceOta331KeepAlive(uint8_t targetLow6) {
     if (!_ready) return;
-    const uint8_t port = roleToPhysPort(_profile, BUS_CHASSIS);
-    if (!_installed[port]) return;
+    const uint8_t port = effectivePortForRole(BUS_CHASSIS);
+    if (port >= BUS_COUNT || !_installed[port]) return;
     twai_message_t msg;
     for (int n = 0; n < 64; ++n) {
       if (twai_receive_v2(_handles[port], &msg, 0) != ESP_OK) break;
@@ -103,6 +133,7 @@ public:
     _current = nullptr;
     for (auto& e : _echo) e = {};
     _seenMask = 0;
+    resetAutoMap();
     clearTxQueues();
     gConfig.cfg.stopRequests();
     gState.invalidate();
@@ -135,13 +166,22 @@ public:
     gState.expire(now);
     for (uint8_t port=0; port<BUS_COUNT; ++port) {
       if (!_installed[port]) continue;
-      const BusRole role = physPortToRole(_profile, port);
       twai_message_t msg;
       for (int n=0; n<24; ++n) {
         if (twai_receive_v2(_handles[port], &msg, 0)!=ESP_OK) break;
-        if (maintenance || gState.bus[role].busOff || msg.extd || msg.rtr ||
+        if (maintenance || msg.extd || msg.rtr ||
             msg.identifier > 0x7ff || !msg.data_length_code || msg.data_length_code>8) continue;
         const uint32_t ms = millis();
+        BusRole role;
+        if (_autoMap) {
+          _portLastRxMs[port] = ms;
+          updateAutoBinding(port, msg.identifier, ms);
+          if (_portRole[port] >= BUS_COUNT) continue; // Listen-only until role is fingerprinted
+          role = static_cast<BusRole>(_portRole[port]);
+        } else {
+          role = physPortToRole(_profile, port);
+        }
+        if (gState.bus[role].busOff) continue;
         if (isEcho(role, msg, ms)) continue;
         _seenMask |= 1u << role;
         gState.onStockFrame(role,msg.identifier,msg.data,msg.data_length_code,ms);
@@ -175,7 +215,7 @@ public:
       } else if (id == 0x229) {
         if (dlc != 3 || !c.continuousAp) return false;
       } else if (id == 0x3C2) {
-        if (dlc != 8 || (!c.continuousAp && !(c.driveEnabled() && c.autoBlinker))) return false;
+        if (dlc != 8 || (!(c.apTierMode & 16U) && !c.continuousAp && !(c.driveEnabled() && c.autoBlinker))) return false;
       } else return false;
       return sendRoleFrame(BUS_BODY, id, data, dlc);
     }
@@ -198,8 +238,8 @@ public:
   bool sendBootSnapshot331(const uint8_t* src, uint8_t dlc, uint8_t targetLow6) {
     if (!_ready || maintenance || !gConfig.ready || !gConfig.cfg.driveEnabled() ||
         !src || dlc < 6 || dlc > 8) return false;
-    const uint8_t port = roleToPhysPort(_profile, BUS_CHASSIS);
-    if (!_installed[port] || gState.bus[BUS_CHASSIS].busOff) return false;
+    const uint8_t port = effectivePortForRole(BUS_CHASSIS);
+    if (port >= BUS_COUNT || !_installed[port] || gState.bus[BUS_CHASSIS].busOff) return false;
     uint8_t out[8] = {0};
     memcpy(out, src, dlc);
     out[0] = static_cast<uint8_t>((src[0] & 0xC0U) | (targetLow6 & 0x3FU));
@@ -238,7 +278,8 @@ private:
     msg.data_length_code = dlc;
     msg.ss = 0; // Normal CAN arbitration (do not drop on first collision)
     memcpy(msg.data, data, dlc);
-    const uint8_t port = roleToPhysPort(_profile, role);
+    const uint8_t port = effectivePortForRole(role);
+    if (port >= BUS_COUNT || !_installed[port]) return false;
     if (twai_transmit_v2(_handles[port], &msg, 0) != ESP_OK) return false;
     auto& echo = _echo[role].slots[_echo[role].index++ % 12];
     echo.id = id;
@@ -255,17 +296,23 @@ public:
     _lastHealthMs=nowMs;
     for (uint8_t port=0; port<BUS_COUNT; ++port) {
       if (!_installed[port]) continue;
-      auto& status = gState.bus[physPortToRole(_profile,port)];
       twai_status_info_t st{};
       const bool ok = twai_get_status_info_v2(_handles[port],&st)==ESP_OK;
-      if (ok) {
-        status.rxErr  = st.rx_error_counter;
-        status.txErr  = st.tx_error_counter;
-        status.busErr = st.bus_error_count;
+      const uint8_t rIdx = effectiveRoleForPort(port);
+      if (rIdx < BUS_COUNT) {
+        auto& status = gState.bus[rIdx];
+        if (ok) {
+          status.rxErr  = st.rx_error_counter;
+          status.txErr  = st.tx_error_counter;
+          status.busErr = st.bus_error_count;
+        }
+        const bool fault = !ok || st.state!=TWAI_STATE_RUNNING;
+        if (status.busOff!=fault) {
+          if (fault) gState.logDiag(DIAG_BUS_EVENT, 3, port + 1, rIdx, nowMs);
+          invalidate();
+        }
+        status.busOff = fault;
       }
-      const bool fault = !ok || st.state!=TWAI_STATE_RUNNING;
-      if (status.busOff!=fault) invalidate();
-      status.busOff = fault;
       if (!ok) continue;
       if (st.state==TWAI_STATE_BUS_OFF) twai_initiate_recovery_v2(_handles[port]);
       if (st.state==TWAI_STATE_STOPPED) twai_start_v2(_handles[port]);
@@ -350,9 +397,73 @@ private:
           ms - slot.ms <= 25 && !memcmp(slot.data, msg.data, slot.dlc)) return true;
     return false;
   }
+  void resetAutoMap() {
+    for (uint8_t i = 0; i < BUS_COUNT; ++i) {
+      _portRole[i] = 0xFF;
+      _rolePort[i] = 0xFF;
+      _portLastRxMs[i] = 0;
+      for (uint8_t r = 0; r < BUS_COUNT; ++r) _portVotes[i][r] = 0;
+    }
+    _autoConflict = false;
+  }
+
+  void updateAutoBinding(uint8_t port, uint32_t id, uint32_t nowMs) {
+    uint8_t cand = 0xFF;
+    uint8_t weight = 0;
+    uint8_t need = 3;
+    if (id == 0x243 || id == 0x343 || id == 0x332 || id == 0x294 || id == 0x273) {
+      cand = BUS_BODY; weight = 3; need = 3;
+      _portVotes[port][BUS_PARTY] = 0;
+    } else if (id == 0x331 || id == 0x3FD || id == 0x145) {
+      cand = BUS_CHASSIS; weight = 3; need = 3;
+      _portVotes[port][BUS_PARTY] = 0;
+    } else if (id == 0x257 || id == 0x370) {
+      if (_portVotes[port][BUS_BODY] == 0 && _portVotes[port][BUS_CHASSIS] == 0) {
+        cand = BUS_PARTY; weight = 1; need = 6;
+      }
+    }
+    if (cand >= BUS_COUNT) return;
+    if (_portVotes[port][cand] < 20U) {
+      uint8_t next = static_cast<uint8_t>(_portVotes[port][cand] + weight);
+      _portVotes[port][cand] = next > 20U ? 20U : next;
+    }
+    if (_portVotes[port][cand] < need) return;
+    if (_portRole[port] == cand) return;
+
+    // Allow initial binding or upgrading a weak PARTY guess to a strong BODY/CHASSIS fingerprint
+    if (_portRole[port] != 0xFF && !(_portRole[port] == BUS_PARTY && cand != BUS_PARTY)) return;
+
+    const uint8_t prevHolder = _rolePort[cand];
+    if (prevHolder < BUS_COUNT && prevHolder != port) {
+      if (_portLastRxMs[prevHolder] != 0 && (nowMs - _portLastRxMs[prevHolder]) <= STOCK_SILENCE_TIMEOUT_MS) {
+        if (!_autoConflict) gState.logDiag(DIAG_BUS_EVENT, 2, port + 1, cand, nowMs);
+        _autoConflict = true;
+        return;
+      }
+      // Previous port went silent (harness moved): detach old port cleanly
+      _portRole[prevHolder] = 0xFF;
+      for (uint8_t r = 0; r < BUS_COUNT; ++r) _portVotes[prevHolder][r] = 0;
+    }
+    if (_portRole[port] < BUS_COUNT && _rolePort[_portRole[port]] == port) {
+      _rolePort[_portRole[port]] = 0xFF;
+    }
+    _portRole[port] = cand;
+    _rolePort[cand] = port;
+    gState.bus[cand].driverInstalled = true;
+    gState.bus[cand].detectedRole = cand;
+    gState.bus[cand].mismatchHits = 0;
+    gState.logDiag(DIAG_BUS_EVENT, 4, port + 1, cand, nowMs);
+  }
+
   twai_handle_t _handles[BUS_COUNT]={};
   bool _installed[BUS_COUNT]={};
   bool _ready=false;
+  bool _autoMap=false;
+  bool _autoConflict=false;
+  uint8_t _portRole[BUS_COUNT]={0xFF,0xFF,0xFF};
+  uint8_t _rolePort[BUS_COUNT]={0xFF,0xFF,0xFF};
+  uint8_t _portVotes[BUS_COUNT][BUS_COUNT]={};
+  uint32_t _portLastRxMs[BUS_COUNT]={};
   uint8_t _profile=PROFILE_LEGACY_3Y, _seenMask=0;
   uint32_t _lastHealthMs=0;
   const twai_message_t* _current=nullptr;

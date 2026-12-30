@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "core/board_config.h"
 #include "core/config_store.h"
+#include "core/diag_log.h"
 #include "core/vehicle_state.h"
 #include "core/twai_manager.h"
 #include "features/feature_hub.h"
@@ -8,6 +9,7 @@
 #include "net/web_server.h"
 
 ConfigStore    gConfig;
+DiagLog        gDiag;
 VehicleState   gState;
 TwaiBusManager gCan;
 FeatureHub     gFeatures;
@@ -104,18 +106,30 @@ void loop() {
     gConfig.savedSnap = snap;
   }
   static uint32_t lastWifiChkMs = 0;
+  static uint32_t lastTempReadMs = 0;
+  static float    cachedSocTempC = NAN;
   const uint32_t nowLoop = millis();
   if (!maintenance && (nowLoop - lastWifiChkMs >= 250U)) {
     lastWifiChkMs = nowLoop;
-    bool wfDriveOff = false, inDriveOrRev = false, inParkOrIdle = false;
+    if (isnan(cachedSocTempC) || (nowLoop - lastTempReadMs >= 2000U)) {
+      lastTempReadMs = nowLoop;
+      float t = temperatureRead();
+      if (isfinite(t) && t > -30.0f && t < 130.0f) cachedSocTempC = t;
+    }
+    bool wfDriveOff = false, wfIdleOff = false, inDriveOrRev = false, inPark = false, brakeNow = false, anyBusFresh = false;
     {
       RuntimeLock lock;
-      wfDriveOff = gConfig.cfg.wifiAutoOffDrive != 0;
+      wfDriveOff   = (gConfig.cfg.wifiAutoOffDrive & 0x01U) != 0;
+      wfIdleOff    = (gConfig.cfg.wifiAutoOffDrive & 0x02U) != 0;
       inDriveOrRev = gState.gearValid && (gState.gear == 4 || gState.gear == 2);
-      const bool busesSilent = !gState.isRoleFresh(BUS_CHASSIS, nowLoop) && !gState.isRoleFresh(BUS_PARTY, nowLoop);
-      inParkOrIdle = (gState.gearValid && gState.gear == 1) || busesSilent;
+      inPark       = gState.gearValid && gState.gear == 1;
+      brakeNow     = gState.brakeValid && gState.brakeApplied;
+      anyBusFresh  = gState.isRoleFresh(BUS_BODY, nowLoop) ||
+                     gState.isRoleFresh(BUS_CHASSIS, nowLoop) ||
+                     gState.isRoleFresh(BUS_PARTY, nowLoop);
     }
-    gNet.tickDriveWifiPower(wfDriveOff, inDriveOrRev, inParkOrIdle, nowLoop);
+    gNet.tickWifiPower(wfDriveOff, wfIdleOff, inDriveOrRev, inPark, brakeNow, anyBusFresh, cachedSocTempC, nowLoop);
+    gDiag.tickPersist(nowLoop, inPark || !anyBusFresh);
   }
   gWeb.tick();
   delay(2);

@@ -19,6 +19,8 @@ public:
     _srv.on("/api/set", HTTP_POST, [this]() { if (isPageRequest()) handleSet(); });
     _srv.on("/api/service_mode", HTTP_POST, [this]() { if (isPageRequest()) handleServiceMode(); });
     _srv.on("/api/selftest", HTTP_POST, [this]() { if (isPageRequest()) handleSelfTest(); });
+    _srv.on("/api/diag", HTTP_GET, [this]() { handleDiag(); });
+    _srv.on("/api/diag_clear", HTTP_POST, [this]() { if (isPageRequest()) handleDiagClear(); });
     _srv.on("/api/sys", HTTP_POST, [this]() { if (isPageRequest()) handleSystem(); });
     _srv.on("/api/ota", HTTP_POST, [this]() { handleOtaDone(); }, [this]() { handleOtaChunk(); });
     _srv.onNotFound([this]() { reply(404,"接口不存在或已停用"); });
@@ -105,7 +107,8 @@ private:
   void handleState() {
     AppConfig c;
     uint32_t nowMs;
-    bool strobe, serviceReady;
+    bool strobe, serviceReady, autoConflict;
+    uint8_t rolePorts[BUS_COUNT];
     int pedal;
     const char* reason;
     {
@@ -118,6 +121,8 @@ private:
       pedal=gFeatures.driveAux.effectivePedalTarget();
       serviceReady=_view.isPark() && gCan.bodyReady();
       reason=gFeatures.battPreheat.reason;
+      autoConflict=gCan.hasAutoConflict();
+      for (uint8_t r=0; r<BUS_COUNT; ++r) rolePorts[r]=gCan.effectivePortForRole(static_cast<BusRole>(r));
     }
     String j;
     if (!j.reserve(3200)) return reply(503,"内存不足");
@@ -234,20 +239,23 @@ private:
     j += "},";
 
     // 3 CAN role statuses (BODY=0, CHASSIS=1, PARTY=2)
+    j += "\"autoConflict\":" + String(autoConflict ? 1 : 0) + ",";
     j += "\"bus\":[";
     for (uint8_t r = 0; r < BUS_COUNT; ++r) {
       if (r) j += ',';
       BusRole role  = static_cast<BusRole>(r);
-      uint8_t port  = roleToPhysPort(c.profile, role);
+      uint8_t port  = rolePorts[r];
+      bool    bound = (port < BUS_COUNT);
       bool    fresh = _view.isRoleFresh(role, nowMs);
       uint32_t age  = (_view.bus[r].lastRealRxMs == 0) ? 99999UL : (nowMs - _view.bus[r].lastRealRxMs);
       j += '{';
       j += "\"name\":\"";
       j += roleName(role);
       j += "\",";
-      j += "\"port\":" + String(port + 1) + ",";
-      j += "\"txPin\":" + String(c.canTx[port]) + ",";
-      j += "\"rxPin\":" + String(c.canRx[port]) + ",";
+      j += "\"bound\":" + String(bound ? 1 : 0) + ",";
+      j += "\"port\":" + String(bound ? (port + 1) : 0) + ",";
+      j += "\"txPin\":" + String(bound ? c.canTx[port] : -1) + ",";
+      j += "\"rxPin\":" + String(bound ? c.canRx[port] : -1) + ",";
       j += "\"rx\":" + String(_view.bus[r].rxFrames) + ",";
       j += "\"tx\":" + String(_view.bus[r].txFrames) + ",";
       j += "\"blk\":" + String(_view.bus[r].silentBlocked) + ",";
@@ -287,7 +295,7 @@ private:
     j += "\"pedal\":" + String(c.pedalMode) + ",";
     j += "\"apChill\":" + String(c.apAutoChill ? 1 : 0) + ",";
     j += "\"brkMode\":" + String(c.brakeStrobeMode) + ",";
-    j += "\"sum85\":" + String(c.summon85m ? 1 : 0) + ",";
+    j += "\"busAutoMap\":" + String(c.busAutoMap ? 1 : 0) + ",";
     j += "\"hwy\":" + String(_view.isHighway ? 1 : 0) + ",";
     j += "\"noa\":" + String(_view.isNoaActive() ? 1 : 0) + ",";
     j += "\"htOn\":" + String(c.heatOverride ? 1 : 0) + ",";
@@ -303,7 +311,8 @@ private:
     j += "\"txPins\":[" + String(c.canTx[0]) + "," + String(c.canTx[1]) + "," + String(c.canTx[2]) + "],";
     j += "\"rxPins\":[" + String(c.canRx[0]) + "," + String(c.canRx[1]) + "," + String(c.canRx[2]) + "],";
     j += "\"wfHide\":" + String(c.wifiHidden ? 1 : 0) + ",";
-    j += "\"wfDriveOff\":" + String(c.wifiAutoOffDrive ? 1 : 0) + ",";
+    j += "\"wfDriveOff\":" + String((c.wifiAutoOffDrive & 0x01U) ? 1 : 0) + ",";
+    j += "\"wfIdleOff\":" + String((c.wifiAutoOffDrive & 0x02U) ? 1 : 0) + ",";
     j += "\"ssid\":";
     appendEscapedJson(j, c.wifiSsid);
     j += "},";
@@ -358,6 +367,8 @@ private:
       return error ? reply(code,error) : reply(200,"");
     }
     AppConfig next=readConfig();
+    if (key=="busAutoMap" && isDrivingBlocked())
+      return reply(409,"行车中禁止切换总线认路模式，请挂入 P 挡停稳后操作");
     const char* error=applySetting(next,key.c_str(),value.c_str());
     if (error) return reply(400,error);
     if (key=="assist" && !next.assist) {
@@ -387,8 +398,9 @@ private:
       live.apAutoChill=next.apAutoChill;
       live.brakeStrobeMode=next.brakeStrobeMode;
       live.battTargetC=next.battTargetC;
-      live.summon85m=next.summon85m;
+      live.busAutoMap=next.busAutoMap;
       live.wifiAutoOffDrive=next.wifiAutoOffDrive;
+      if (key=="busAutoMap") gCan.setAutoMap(live.busAutoMap != 0);
       gState.expire(millis());
       gFeatures.battPreheat.tick(millis());
     }
@@ -405,6 +417,24 @@ private:
     }
     if (!ok) return reply(409, err.c_str());
     reply(200, "自检已完成，请查看下方三路状态");
+  }
+
+  void handleDiag() {
+    int lim = 100;
+    if (_srv.hasArg("limit")) {
+      int n = _srv.arg("limit").toInt();
+      if (n >= 1 && n <= 500) lim = n;
+    }
+    String text;
+    gDiag.formatText(text, static_cast<uint16_t>(lim));
+    _srv.sendHeader("Cache-Control", "no-store");
+    _srv.send(200, "text/plain; charset=utf-8", text);
+  }
+
+  void handleDiagClear() {
+    if (maintenance || _srv.args()) return reply(409, "设备忙或请求参数无效");
+    if (!gDiag.clearAll()) return reply(503, "清空日志失败");
+    reply(200, "诊断日志已清空");
   }
 
   void handleServiceMode() {
