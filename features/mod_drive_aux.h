@@ -45,24 +45,33 @@ public:
     }
 
     // 3. High-beam strobe: hold 1s to start crisp 80ms (~6.25 Hz) strobe, stop immediately on release (5s cap).
-    //    - Stalked models: 0x249 (SCCM_leftStalk, d[1] bits 4..5 == 1)
-    //    - Stalkless models (Highland): 0x3C2 mux 1 (VCLEFT_switchStatus, d[5] bit 7)
-    const bool stalkless = profileIsStalkless(gConfig.cfg.profile);
-    if ((!stalkless && id == 0x249 && dlc == 4) ||
-        (stalkless && id == 0x3C2 && dlc == 8 && (d[0] & 0x03U) == 1U)) {
+    //    Auto-supports BOTH sources across all profiles (Legacy, Highland, single-stalk Highland/Juniper, YL):
+    //    - src=1: 0x249 (SCCM_leftStalk, d[1] bits 4..5 == 1)
+    //    - src=2: 0x3C2 mux 1 (VCLEFT_switchStatus, d[5] bit 7)
+    const uint8_t src = (id == 0x249 && dlc == 4) ? 1U :
+                        ((id == 0x3C2 && dlc == 8 && (d[0] & 0x03U) == 1U) ? 2U : 0U);
+    if (src != 0U) {
       if (!(gConfig.cfg.apTierMode & 0x10U)) {
+        _hbSource            = 0;
         _hbStrobeActive      = false;
         _hbBlockUntilRelease = false;
         _hbPullStartMs       = 0;
         return;
       }
-      const bool pressed = stalkless ? ((d[5] & 0x80U) != 0U) : (((d[1] >> 4) & 0x03U) == 1U);
+      // Ignore the other source while one source owns an active press/strobe/release lock
+      if (_hbSource != 0U && _hbSource != src) return;
+
+      const bool pressed = (src == 2U) ? ((d[5] & 0x80U) != 0U) : (((d[1] >> 4) & 0x03U) == 1U);
       if (!pressed) {
-        _hbStrobeActive      = false;
-        _hbBlockUntilRelease = false;
-        _hbPullStartMs       = 0;
+        if (_hbSource == src) {
+          _hbSource            = 0;
+          _hbStrobeActive      = false;
+          _hbBlockUntilRelease = false;
+          _hbPullStartMs       = 0;
+        }
         return;
       }
+      if (_hbSource == 0U) _hbSource = src;
       if (_hbBlockUntilRelease) return; // Held past 5s safety cap; wait for release
 
       if (!_hbStrobeActive) {
@@ -83,7 +92,7 @@ public:
         if (nowMs - _hbLastTxMs >= 15U) {
           _hbLastTxMs = nowMs;
           const bool flashOn = (((nowMs - _hbStrobeStartMs) / 80U) & 1U) == 1U;
-          if (stalkless) {
+          if (src == 2U) {
             if (pressed != flashOn) sendHb3C2(d, flashOn);
           } else {
             if (pressed != flashOn) sendHb249(d, flashOn ? 1U : 0U);
@@ -112,6 +121,7 @@ public:
 
   void tick(uint32_t nowMs) {
     if (!(gConfig.cfg.apTierMode & 0x10U) || maintenance) {
+      _hbSource       = 0;
       _hbStrobeActive = false;
       _hbPullStartMs  = 0;
     } else if (_hbStrobeActive) {
@@ -121,12 +131,11 @@ public:
         _hbPullStartMs       = 0;
       } else if (nowMs - _hbLastTxMs >= 15U) {
         // Active 15ms cadence keeps 80ms (~6.25 Hz) strobe edges sharp without 40ms RX jitter
-        const bool stalkless = profileIsStalkless(gConfig.cfg.profile);
         const bool flashOn = (((nowMs - _hbStrobeStartMs) / 80U) & 1U) == 1U;
-        if (stalkless && gState.f3C2_swcMux1.valid && gState.f3C2_swcMux1.dlc == 8) {
+        if (_hbSource == 2U && gState.f3C2_swcMux1.valid && gState.f3C2_swcMux1.dlc == 8) {
           _hbLastTxMs = nowMs;
           sendHb3C2(gState.f3C2_swcMux1.data, flashOn);
-        } else if (!stalkless && gState.f249_leftStalk.valid && gState.f249_leftStalk.dlc == 4) {
+        } else if (_hbSource == 1U && gState.f249_leftStalk.valid && gState.f249_leftStalk.dlc == 4) {
           _hbLastTxMs = nowMs;
           sendHb249(gState.f249_leftStalk.data, flashOn ? 1U : 0U);
         }
@@ -196,6 +205,7 @@ private:
 
   bool     _strobeActive    = false;
   uint32_t _strobeUntilMs   = 0;
+  uint8_t  _hbSource        = 0; // 0=idle, 1=0x249 left stalk, 2=0x3C2 wheel button
   bool     _hbStrobeActive      = false;
   bool     _hbBlockUntilRelease = false;
   uint32_t _hbPullStartMs   = 0;

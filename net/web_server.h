@@ -584,7 +584,7 @@ private:
           if (_received<sizeof(_otaHeader)) return;
           if (_otaHeader[0]!=0xe9 || !_otaHeader[1] || _otaHeader[1]>16 ||
               _otaHeader[12]!=0x12 || _otaHeader[13]!=0 || _otaHeader[23]!=1)
-            return stopUpload("不是有效的 ESP32-P4 应用镜像");
+            return stopUpload("不是有效的 .OTA.bin 应用固件（请勿上传 FULLFLASH 整包或损坏文件）");
           if (Update.write(_otaHeader,sizeof(_otaHeader))!=sizeof(_otaHeader))
             return stopUpload("固件写入失败");
         }
@@ -616,7 +616,11 @@ private:
     }
 #endif
     if (!Update.end(true)) {
-      stopUpload("固件校验失败，未重启");
+      char msg[180];
+      snprintf(msg, sizeof(msg),
+               "固件完整性校验失败（错误码 %u，可能下载不完整、文件损坏或传输丢包），请重新下载 .OTA.bin 重试，未重启",
+               static_cast<unsigned>(Update.getError()));
+      stopUpload(msg);
       return reply(400,_otaErr.c_str());
     }
     _uploadOpen=false;

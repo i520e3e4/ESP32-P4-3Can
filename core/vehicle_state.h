@@ -307,11 +307,16 @@ public:
         bus[role].lastOwnIdMs  = nowMs;
         bus[role].mismatchHits = 0;
         bus[role].detectedRole = role;
-      } else if (bus[role].lastOwnIdMs == 0 || (nowMs - bus[role].lastOwnIdMs > 3000U)) {
-        if (bus[role].mismatchHits < 10) ++bus[role].mismatchHits;
-        if (bus[role].mismatchHits >= 5 && bus[role].detectedRole != expRole) {
-          bus[role].detectedRole = expRole;
-          logDiag(DIAG_BUS_EVENT, 1, static_cast<uint8_t>(role), expRole, nowMs);
+      } else {
+        // Wait 3s after session start (boot/wake) so bridged frames never lock out cold-boot 0x331
+        const bool warmedUp  = (bus[role].sessionStartMs != 0) && (nowMs - bus[role].sessionStartMs >= 3000U);
+        const bool ownAbsent = (bus[role].lastOwnIdMs == 0) || (nowMs - bus[role].lastOwnIdMs > 3000U);
+        if (warmedUp && ownAbsent) {
+          if (bus[role].mismatchHits < 10) ++bus[role].mismatchHits;
+          if (bus[role].mismatchHits >= 5 && bus[role].detectedRole != expRole) {
+            bus[role].detectedRole = expRole;
+            logDiag(DIAG_BUS_EVENT, 1, static_cast<uint8_t>(role), expRole, nowMs);
+          }
         }
       }
     }

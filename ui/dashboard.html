@@ -1933,7 +1933,7 @@ let generation = 0;
 let rebootPending = false;
 let editingTarget = false;
 const MOCK_STATE = {
-  ver: "1.2.5", target: "C6-WIFI6-ETH-REV3", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
+  ver: "1.2.6", target: "C6-WIFI6-ETH-REV3", up: 186, gear: "P", spd: 0, spdValid: 1, parkReady: 1, ap: 0, apValid: 1,
   serviceReady: 1, basicAp: 0, apRaw: 2, strobe: 0, effPedal: -1,
   bValid: 1, bMeasured: 1, bTemp: 22.5, bMin: 22.0, bMax: 23.0, bHeat: 0,
   bRequestValid: 1, bRequested: 0, bHeatValid: 1, bReason: "仅演示，不向车辆发送请求",
@@ -2645,7 +2645,7 @@ function render(d) {
   document.getElementById('subBus').textContent = d.autoConflict
     ? '⚠️ 检测到重复接入同一总线，已锁止发包！点入查看'
     : anyMis
-    ? '⚠️ 检测到总线疑似接反，已自动锁止发包！点入查看'
+    ? '⚠️ 检测到总线疑似接反，请核对线序！点入查看'
     : (anyBusErr
       ? '⚠️ 检测到总线报错或短路异常，点入排查'
       : (c.busAutoMap
@@ -2796,7 +2796,7 @@ function render(d) {
       alerts.push(roleShort[i] + ' (CAN' + b.port + ') 发生 Bus-Off，请检查 CANH/CANL 是否接反、短路或虚接');
     } else if (b.mis >= 0) {
       tag.textContent = '疑似接反→' + roleShort[b.mis]; tag.className = 'bus-tag warn';
-      alerts.push(roleShort[i] + ' (CAN' + b.port + ') 收到了 ' + roleShort[b.mis] + ' 专属报文，疑似线序接反或车型架构选错（已自动锁止零发包）');
+      alerts.push(roleShort[i] + ' (CAN' + b.port + ') 收到了 ' + roleShort[b.mis] + ' 专属报文，疑似线序接反或车型架构选错，请核对线序');
     } else if (b.rxErr >= 32) {
       tag.textContent = '接收误码预警'; tag.className = 'bus-tag warn';
       alerts.push(roleShort[i] + ' (CAN' + b.port + ') 接收误码偏高 (REC ' + b.rxErr + ')，请检查接触不良或 CANH/CANL 反接');
@@ -2817,7 +2817,7 @@ function render(d) {
     if (alerts.length) {
       $('busAlertTitle').textContent = d.autoConflict
         ? '⚠️ 检测到总线角色冲突，已自动锁止零发包'
-        : (anyMis ? '⚠️ 检测到总线接反，已自动锁止零发包' : '⚠️ 检测到硬件或总线异常，请先排查接线');
+        : (anyMis ? '⚠️ 检测到总线疑似接反，请核对线序' : '⚠️ 检测到硬件或总线异常，请先排查接线');
       $('busAlertDesc').textContent = alerts.join('；');
     }
   }
@@ -3177,6 +3177,7 @@ const I18N_REPLACE = [
   [' · 选择 .OTA.bin 无线升级或重置', ' · OTA Update / Reset'],
   ['（已隐藏 SSID）', ' (Hidden SSID)'],['（公开广播）', ' (Visible)'],
   ['已开启自定义 · 点击方向盘或座椅调节', 'Custom ON · Tap wheel or seats to adjust'],
+  ['⚠️ 检测到总线疑似接反，请核对线序', '⚠️ Possible Bus Swap — Check Wiring'],
   ['⚠️ 检测到总线接反，已自动锁止零发包', '⚠️ Bus Swap Detected — TX Auto-Locked'],
   ['⚠️ 检测到硬件或总线异常，请先排查接线', '⚠️ Hardware / Bus Fault — Check Wiring'],
   ['已请求预热至 ', 'Preheat -> '],['舒适踏板', 'Chill Pedal'],['标准踏板', 'Std Pedal'],['运动踏板', 'Sport Pedal'],
@@ -3213,6 +3214,7 @@ const I18N_REPLACE = [
    '✅ Connected to vehicle: Live bus-swap & hardware error monitoring is running automatically.'],
   ['仅接 USB 供电、尚未插车时点下方按钮，可提前查出 CANH/CANL 短路碰线、总线拉低或收发器/引脚异常；插上车后会自动转为实时错接与故障监测。',
    'USB-only bench test (unplugged from car): detects CANH/CANL shorts, stuck-low buses, or transceiver/pin faults.'],
+  ['⚠️ 检测到总线疑似接反，请核对线序！点入查看', '⚠️ Possible bus swap — Tap to inspect'],
   ['⚠️ 检测到总线疑似接反，已自动锁止发包！点入查看', '⚠️ Bus swap detected — TX auto-locked! Tap to inspect'],
   ['⚠️ 检测到总线报错或短路异常，点入排查', '⚠️ Bus error or short detected — Tap to inspect'],
   ['2+2 · 开', '2+2 · ON'],['2+2 · 关', '2+2 · OFF'],['已开启 2+2', '2+2 ON'],
@@ -3238,6 +3240,7 @@ const I18N_REPLACE = [
   ['请确认 ', 'Confirm '],['正在上传 ', 'Uploading '],
   ['请记住热点名称「', 'Remember SSID "'],['」，连接时手动输入。', '" to connect manually.'],
   ['请使用新密码重新连接热点。', 'Reconnect Wi-Fi with the new password.'],
+  [' 专属报文，疑似线序接反或车型架构选错，请核对线序', ' exclusive frames — wiring may be swapped or wrong profile'],
   [' 专属报文，疑似线序接反或车型架构选错（已自动锁止零发包）', ' exclusive frames — wiring swapped or wrong profile (TX auto-locked)'],
   [') 发生 Bus-Off，请检查 CANH/CANL 是否接反、短路或虚接', ') Bus-Off — check CANH/CANL polarity, short, or loose pin'],
   [') 疑似 CANH/CANL 短路碰线，或收发器未供电/引脚不匹配', ') possible CANH/CANL short, unpowered transceiver, or pin mismatch'],
@@ -3258,6 +3261,9 @@ const I18N_REPLACE = [
   ['自定义加热', 'Custom Heating'],['自动超车转向灯', 'Auto-Overtake Blinker'],['扩展道路渲染', 'Ext Visualization'],
   ['激活期间自动避让', 'Pause Viz on AP'],
   ['无设备连接自动关闭', 'Idle Wi-Fi Auto-Off'],
+  ['固件完整性校验失败（错误码 ', 'Firmware integrity check failed (err '],
+  ['，可能下载不完整、文件损坏或传输丢包），请重新下载 .OTA.bin 重试，未重启', ', file incomplete/corrupt or Wi-Fi drop). Re-download .OTA.bin and retry (not rebooted)'],
+  ['不是有效的 .OTA.bin 应用固件（请勿上传 FULLFLASH 整包或损坏文件）', 'Invalid .OTA.bin image (do not upload FULLFLASH or corrupt files)'],
   ['已开启', ' ON'],['已关闭', ' OFF'],
   ['六座交叉拓扑架构', 'Model YL (Swapped CAN)']
 ];

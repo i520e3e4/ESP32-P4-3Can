@@ -72,7 +72,6 @@ public:
       if (_autoConflict || _rolePort[role] >= BUS_COUNT || !_installed[_rolePort[role]]) return false;
       if (gState.bus[role].busOff) return false;
     } else {
-      if (gState.anyRoleMismatch()) return false;
       for (const auto& status : gState.bus) if (status.busOff) return false;
     }
     return gState.isRoleFresh(role, millis());
